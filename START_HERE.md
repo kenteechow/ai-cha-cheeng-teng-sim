@@ -1,0 +1,53 @@
+# START HERE — AI 重構茶餐廳
+
+hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐廳邊啲工作、要幾錢、要幾耐、邊度一定要人把關、AI 接手之後啲人點。
+
+**而家版本：v0.12.3（2026-12-06）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
+
+## 接手次序
+1. `AI_HANDOFF.md`：規則同陷阱（一定要睇）。
+2. `HANDOFF.md`：用戶原話、固定要求、每版一行、「想改咩去邊度」。
+3. `docs/SKILL_ai-industry-sim-game.md`：用戶嘅製作規範（香港粵語、無 emoji、數字要有來源、每版要交嘅嘢、面板尺寸）。
+4. `docs/KNOWN_ISSUES.md`：已知限制，改之前睇吓係咪已經記低。
+
+其他：設計 `game-design-v1.md`（用戶已批）、數據同出處 `docs/GAME_DATA.md`、架構 `docs/ARCHITECTURE.md`、測試 `docs/BALANCE_AND_TESTING.md`、拍片稿 `docs/VIDEO_SCRIPT.md`、音效清單 `docs/SOUND_LIST.md`、訪問問題 `docs/INTERVIEW.md`。
+
+## 開工
+```
+pip install playwright && playwright install chromium   # 瀏覽器測試用
+python3 build.py                                         # 合併 src/ → dist/
+node tests/engine_test.js && node tests/balance_test.js
+python3 tests/game_smoke.py                              # 其餘見 docs/BALANCE_AND_TESTING.md
+```
+- 遊戲：`dist/standalone.html`；沙盒：`dist/sandbox_standalone.html`。直接用瀏覽器開，要上網載 three.js r128（cdnjs）。測試用本機 `vendor/three.min.js`，唔使上網。
+- 線上版（用戶嘅 claude.ai Artifact）：遊戲 https://claude.ai/artifact/P4kSXRLxfHRU2bRcq4CxRz 、沙盒 https://claude.ai/artifact/KK7kDMG9ZEoXuUpnQqmmaJ 。其他 AI 未必有權更新，改完交 `dist/` 檔案俾用戶就得。
+
+## 系統 → 函數
+| 系統 | 函數 |
+|---|---|
+| 推一週 | `shopStep(s)`（`p_engine.js`） |
+| AI 帳單 | `stepWithLedger(s)` |
+| AI 部署／降級 | `deployAI(s, id, level)`、`cancelDeploy` |
+| 一次性收支 | `oneOff(s, 金額, 原因, 類別)` |
+| 違例記分 | `addDemerit(s, 分, 原因)` |
+| 策略同一年模擬 | `runSim(op, strat, seed, weeks, {ledger, control, tweak})` |
+| 目標 | `checkGoal(s)` |
+| 回本比較 | `PAYBACK`、`paybackRun`（`p_sim.js`）；畫面 `payHTML`（`p_panels.js`）、沙盒 `tabPay` |
+| 每週顧問、辭職風險 | `weeklyAdvice`、`quitRisk`、`adviceHTML`（`p_advice.js`） |
+| 熟客名單 | `regsWeek`、`regsHTML`（`p_regs.js`） |
+| 每週保本 | `weekBase`、`renderGoal`（`p_ui.js`） |
+| 座位、廚房、設備 | `spaceFx`、`layoutGeom`、`kitPlace`（`p_layout.js`）；面板 `p_space.js` |
+| 請人、兼職、替更、排班 | `p_plan.js`（`HIRE_ROLES`、`tempHTML`、`rotaHTML`） |
+| 菜牌、銷售表 | `MENU`、`ADDON`、`menuBase`、`menuPrice`、`menuSell`（`p_menu.js`） |
+| 對照店 | `newControl`、`syncControl`、`controlPolicy`（`p_sim.js`） |
+| 沙盒 | `sbRender`、`lineChart`、`barChart`、`tornado`、`histogram` |
+| 遊戲主循環 | `tick`、`advanceMin`、`closeDay`、`weekEnd`（`p_game.js`） |
+| 3D 人物同數字掛鈎 | `liveUpdate`、`seatNew`、`spawnStaff`（`p_live.js`）；尋路 `p_nav.js` |
+| 街景、車、夜晚燈光 | `p_street.js`（`makeCar`、`updateCars`、`streetLamp`、`nightFx`） |
+| 面板 | `defPanel`、`openPanel`、`renderPanel`（`p_ui.js`） |
+| AI 部署面板 | `p_ai.js` |
+| 事件 | `EVENTS`、`onWeekStart`、`onWeekEnd`（`p_events.js`） |
+| 示範 | `DEMO_STEPS`、`startDemo`（`p_demo.js`，同 `docs/VIDEO_SCRIPT.md` 一齊改） |
+| 三語 | `i18nApply`、`trZH`、`trEN`（`p_i18n.js`） |
+
+落手做（`p_hands.js`）已經喺 v0.9.2 按用戶要求刪除，唔好加返。

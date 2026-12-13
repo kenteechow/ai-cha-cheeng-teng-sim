@@ -1,0 +1,24 @@
+# 平衡同測試
+
+## 點跑
+```
+python3 build.py
+node tests/engine_test.js          # 引擎（對數、可重現、跳級、扣分、假期、冇重複函數、冇 AI 牌子名）
+node tests/balance_test.js         # 每個開局 × 5 個策略 × 8 個種子，一年
+python3 tests/sandbox_smoke.py     # 沙盒：每個開局同分頁、捉錯、截圖
+python3 tests/game_smoke.py        # 遊戲：主選單、開局、推一個月、全部面板、參觀隔籬、夜晚、存檔、細畫面
+python3 tests/v03_test.py          # AI 部署（撳掣）、事件彈窗、經營策略自動、顧問、請人、限期任務、月結、年結
+python3 tests/v04_test.py          # 示範 13 步、三語還原、落手做冇殘留、冇 AI 牌子名
+# 之後每版各有一個：v041 v05 v051 v06 v07 v071 v081 v083 v09 v092_reach v10 v11 v12 v121 v122（python3 tests/<名>_test.py）
+```
+
+瀏覽器測試要 `pip install playwright && playwright install chromium`；three.js 用 `vendor/three.min.js`（r128），唔使上網。
+遊戲測試用 `vendor/three.min.js`（three.js r128，MIT），測試會攔截 cdnjs 網址；想換就設環境變數 `THREE_JS`。
+
+## 規則
+- 所有開局「精明老闆」最少有一次達標、唔可以破產。
+- 改數值之後一定跑 `balance_test`，回覆用戶時講邊個開局變難。
+- 修 bug 先寫重現嘅測試；面板入面唔可以有細捲動區（`game_smoke` 會查）。
+
+## v0.4.0 結果
+同 v0.1.0（`game-design-v1.md` 第 10 節）：引擎數值冇改，只加咗事件同玩家動作。

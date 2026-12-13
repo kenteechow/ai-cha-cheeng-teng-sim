@@ -1,0 +1,31 @@
+# AI_HANDOFF — 規則同陷阱（接手 AI 一定要照做，唔可以刪）
+
+## 規則
+1. 跟 `ai-industry-sim-game` 規範（用戶嘅 skill；冇呢個 skill 嘅 AI 睇 `docs/SKILL_ai-industry-sim-game.md`）。回覆用香港粵語書面語、繁體、簡短、結論先行。介面唔用 emoji。
+2. 每個數字要有來源或者標「示範估算」。事件、日誌、示範字幕唔寫具體 AI 牌子名（AI 面板工具欄可以）。
+3. AI 部署分三組：節省時間、增加收入、慳成本；帳單、年結、顧問都要按三組列。
+4. 改數值之後跑 `node tests/balance_test.js`；所有開局「精明老闆」要有得救。
+5. 每版：CHANGELOG（引用用戶原話）、HANDOFF 最後更新、截圖 `shots/v0xxx_*.png`、zip、同步 Project 文件。
+6. 用戶已決定：四個開局照用；落手做已刪（2026-12-03 用戶要求，唔好加返）；唔同上一集連；特殊客第一版唔做。
+
+## 陷阱
+1. 壓縮一行嘅 code 中間唔可以插 `//` 註解，用 `/* */`（`build.py` 會檢查）。
+2. 頂層函數名全域共用，加之前先 grep；`engine_test` 會查重複。
+3. 引擎隨機數只用 `makeRng(s.seed, s.week)` 嘅結果；UI 唔可以用隨機數。
+4. 一次性收支一律經 `oneOff`，月帳先對得上（`engine_test` 第 1 組）。
+5. `stepWithLedger` 用 JSON clone 跑 counterfactual，狀態一定要 JSON 安全（唔可以放 function）。
+6. 唔夠一個鐘嘅時段當冇開；否則收舖前半粒鐘會變成冇廚師嘅時段（v0.1.0 試過）。
+7. AI 效果好易過強：每改一個 `FX` 值，用「單獨部署一個崗位」嘅測試睇佢每年值幾多（見 CHANGELOG v0.1.0）。B 開局 AI 淨效益目標每月約 $1.5–2 萬。
+8. 想由遊戲影響引擎，用 `s` 上面嘅可選欄位（例如 `s.typhoonDay`、`s.policy.noReplaceRoles`、`s.aiOutage`），冇設定＝預設。
+9. 沙盒 `TUNE` 係全域；用 `withTune` 包住，跑完一定還原。
+10. 3D 人物數量跟引擎：座位人數＝每分鐘入座 × 坐幾耐；行路代理上限 14 個，快進就即刻入座（`p_live.js`）。
+11. HUD 每 0.25 秒重畫：一定用 `setHTML`（內容冇變唔重砌），唔係掣會不停被拆走，撳唔到（v0.2 試過）。
+12. CSS 有 `display` 嘅元素要加 `[hidden] { display: none !important }`，唔係 `hidden` 冇效（v0.2 面板試過變空盒）。
+13. 唔好開 `renderer.outputEncoding = sRGBEncoding`：r128 冇色彩管理，顏色會變白（v0.2 試過）。
+14. 引擎每週預先計好；玩家結構性改動下星期先生效，介面要講明。
+15. `advanceMin` 喺彈窗期間唔推時間；測試推時間之前要 `NOPOP = true` 或者處理彈窗。
+16. 沙盒同遊戲同一頁：沙盒嘅 data-act 全部用 `sb` 開頭，避免撞名。
+17. 選項字數：相差唔多過 4 個字，正確答案唔可以係最長（`v04_test` 會查）。
+18. three.js 喺工作區連唔到 cdnjs：測試用 `tests/game_smoke_lib.py` 攔截網址，用本機 `three@0.128.0`。
+
+- 唔好將 function 擺入 `G`（或者 `G.s`）：存檔係 JSON，function 會冇咗，讀檔之後會出錯。要用就存 id，用嘅時候先搵返（例如 `G.chal.ci` → `CHAL[ci]`）。介面鈎一律用 `safeCall` 包住，唔好令時間停。

@@ -1,0 +1,55 @@
+/* 引擎測試（v0.1.0）：對數、可重現、冇重複函數、冇具體 AI 牌子名、假期、扣分停牌。 */
+require('./load.js');
+var fs = require('fs'), path = require('path');
+var fails = [];
+function ok(c, msg) { if (!c) fails.push(msg); }
+
+/* 1. 月帳對得上：開局現金 + Σ(經營盈虧 + 一次性) − 分紅 = 期尾現金 */
+['A', 'B', 'C', 'D'].forEach(function (op) {
+  var r = runSim(op, op === 'D' ? 'none' : 'smart', 5, 52);
+  var s = r.s, base = OPENING[OPENING[op].base || op].cash, sum = 0, div = 0;
+  for (var m in s.months) { sum += s.months[m].profit + s.months[m].oneOff; div += s.months[m].div; }
+  ok(Math.abs(base + sum - div - s.cash) < 1, op + ' 月帳對唔上數：差 ' + (base + sum - div - s.cash));
+  var wsum = s.hist.reduce(function (a, h) { return a + h.profit; }, 0), msum = 0; for (var m2 in s.months) msum += s.months[m2].profit;
+  ok(Math.abs(wsum - msum) < 1, op + ' 週帳同月帳唔一致');
+});
+/* 2. 固定種子可以重現 */
+var a = runSim('B', 'smart', 42, 30).s.cash, b = runSim('B', 'smart', 42, 30).s.cash;
+ok(a === b, '同一種子結果唔同：' + a + ' vs ' + b);
+/* 3. AI 帳單：counterfactual 唔可以改動真實狀態 */
+var s1 = newShop('B', 9); s1.cf = true; var s2 = newShop('B', 9); s2.cf = false;
+for (var w = 0; w < 10; w++) { stepWithLedger(s1); stepWithLedger(s2); }
+ok(Math.abs(s1.cash - s2.cash) < 1e-6, '開咗 AI 帳單會改變結果');
+/* 4. 頂層函數名冇重複 */
+var seen = {}, src = path.join(__dirname, '..', 'src');
+fs.readdirSync(src).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+  var t = fs.readFileSync(path.join(src, f), 'utf8'), re = /^function\s+([A-Za-z0-9_$]+)/gm, m;
+  while ((m = re.exec(t))) { ok(!seen[m[1]], '頂層函數重複：' + m[1] + '（' + seen[m[1]] + ' 同 ' + f + '）'); seen[m[1]] = f; }
+});
+/* 5. 日誌同事件唔寫具體 AI 牌子名（AI 面板 tools 欄除外） */
+var BRANDS = /ChatGPT|OpenAI|Claude|Gemini|Whisper|DeepSeek|Copilot|豆包|文心/;
+['A', 'B', 'C'].forEach(function (op) { runSim(op, 'allL3', 3, 52).s.log.forEach(function (l) { ok(!BRANDS.test(l[1]), '日誌有 AI 牌子名：' + l[1]); }); });
+/* 6. 假期：2027 年公眾假期 17 日，法定假日 15 日 */
+var g27 = Object.keys(HOLIDAYS).filter(function (k) { return k.slice(0, 4) === '2027'; });
+ok(g27.length === 17, '2027 公眾假期應該 17 日，而家 ' + g27.length);
+ok(g27.filter(function (k) { return HOLIDAYS[k][1]; }).length === 15, '2027 法定假日應該 15 日');
+ok(isoOf(0) === '2027-01-04' && dowOf(0) === 0, '開局日期錯');
+/* 7. 扣分：12 個月內 15 分停牌 7 日 */
+var s3 = newShop('B', 1); addDemerit(s3, 10, '測試'); ok(s3.suspendLeft === 0, '10 分唔應該停牌'); addDemerit(s3, 5, '測試'); ok(s3.suspendLeft === 7, '15 分應該停牌 7 日');
+var r3 = shopStep(s3); ok(r3.closed >= 7 && r3.rev === 0, '停牌期間應該冇生意');
+/* 8. 跳級部署：建置費＝中間幾級加埋，週數＝目標級＋每跳一級多一週 */
+ok(deployCost('ord', 0, 3) === 8000 + 5000 + 12000, '跳級建置費錯');
+ok(deployWeeks('ord', 0, 3) === 3 + 2, '跳級週數錯');
+var s4 = newShop('B', 1), c0 = s4.cash; deployAI(s4, 'ord', 2); ok(c0 - s4.cash === 13000, '部署應該即刻扣建置費');
+ok(lvOf(s4, 'ord') === 0, '部署期間未生效'); shopStep(s4); shopStep(s4); shopStep(s4); ok(lvOf(s4, 'ord') === 2, '部署到期應該生效');
+deployAI(s4, 'ord', 1); ok(lvOf(s4, 'ord') === 1, '降級即刻生效（月費即減）');
+/* 9. 現金唔夠唔可以部署，要講原因 */
+var s5 = newShop('A', 1); s5.cash = 100; var d5 = deployAI(s5, 'ord', 3); ok(!d5.ok && /現金唔夠/.test(d5.why), '現金唔夠應該拒絕並講原因');
+/* 10. 員工休息日：每人每週最少一日唔返（老闆除外可以 7 日，但開局冇） */
+['A', 'B', 'C'].forEach(function (op) { newShop(op, 1).staff.forEach(function (p) { ok(p.days <= 6 && p.rest >= 0 && p.rest <= 6, op + ' ' + p.name + ' 冇休息日'); }); });
+/* 11. 對照店唔用 AI */
+var rc = runSim('B', 'allL3', 2, 20, { control: true }); ok(DEPTS.every(function (d) { return lvOf(rc.c, d.id) === 0; }), '對照店唔應該有 AI');
+ok(rc.c.priceIdx === rc.s.priceIdx && rc.c.shop.open.to === rc.s.shop.open.to, '對照店要跟玩家嘅非 AI 決定');
+
+console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（11 組）');
+process.exit(fails.length ? 1 : 0);

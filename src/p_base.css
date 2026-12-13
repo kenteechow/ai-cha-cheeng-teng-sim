@@ -1,0 +1,35 @@
+/* p_base.css — 基本 token（深色預設，淺色跟系統或者手動切換） */
+:root {
+  color-scheme: dark;
+  --bg: #121212; --surface-1: #191919; --surface-2: #222; --surface-3: #2c2c2c; --line: #333;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #777;
+  --grid: #2a2a2a; --axis: #555;
+  --series-1: #338ced; --series-2: #e76624;
+  --pos: #338ced; --neg: #eb6263; --mid: #383838;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  --accent: #f2a600; --chip: #2a2a2a; --chip-on: #3a3a3a;
+  --brand-red: #b3302a; --cash-in: #2fcf78; --cash-out: #ff5b4a;
+  --r: 14px; --font: "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:where(:not([data-theme="dark"])) {
+    color-scheme: light;
+    --bg: #f4f2ee; --surface-1: #ffffff; --surface-2: #f6f6f6; --surface-3: #ececec; --line: #e2e2e2;
+    --text-primary: #191919; --text-secondary: #666; --text-muted: #8a8a8a;
+    --grid: #ececec; --axis: #bbb;
+    --series-1: #257de0; --series-2: #f47230; --pos: #257de0; --neg: #ec4647; --mid: #efefef;
+    --chip: #ececec; --chip-on: #dcdcdc; --cash-in: #138a4c; --cash-out: #d73a2c;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f2ee; --surface-1: #ffffff; --surface-2: #f6f6f6; --surface-3: #ececec; --line: #e2e2e2;
+  --text-primary: #191919; --text-secondary: #666; --text-muted: #8a8a8a;
+  --grid: #ececec; --axis: #bbb;
+  --series-1: #257de0; --series-2: #f47230; --pos: #257de0; --neg: #ec4647; --mid: #efefef;
+  --chip: #ececec; --chip-on: #dcdcdc; --cash-in: #138a4c; --cash-out: #d73a2c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text-primary); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+button, select, input { font-family: inherit; font-size: 13px; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
