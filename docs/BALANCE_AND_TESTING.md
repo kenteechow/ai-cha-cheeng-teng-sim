@@ -9,7 +9,7 @@ python3 tests/sandbox_smoke.py     # 沙盒：每個開局同分頁、捉錯、�
 python3 tests/game_smoke.py        # 遊戲：主選單、開局、推一個月、全部面板、參觀隔籬、夜晚、存檔、細畫面
 python3 tests/v03_test.py          # AI 部署（撳掣）、事件彈窗、經營策略自動、顧問、請人、限期任務、月結、年結
 python3 tests/v04_test.py          # 示範 13 步、三語還原、落手做冇殘留、冇 AI 牌子名
-# 之後每版各有一個：v041 v05 v051 v06 v07 v071 v081 v083 v09 v092_reach v10 v11 v12 v121 v122 v13 v14（python3 tests/<名>_test.py）
+# 之後每版各有一個：v041 v05 v051 v06 v07 v071 v081 v083 v09 v092_reach v10 v11 v12 v121 v122 v13 v14 v15（python3 tests/<名>_test.py）
 python3 tests/run_all.py            # 全套同時跑（JOBS=3），寫 tests/logs/<名>.log，失敗自動重跑一次
 ```
 

@@ -36,3 +36,5 @@
 23. AI 維護：`s.aiMaint` 冇設定＝唔會跌（沙盒、平衡測試、舊存檔）；遊戲新局設 `'none'`。效果經 `fxv` → `aiQual` 打折，唔好喺其他地方再乘一次。
 24. 崗位診斷每個崗位每級跑 52 週，分批 `setTimeout`；唔好改成一次過跑（會卡住畫面幾秒）。
 25. 呢部機冇 GPU：Playwright 預設等候時間係 120 秒（`PW_TIMEOUT`）；全套同時跑會慢，單獨重跑失敗嗰個。
+26. 錄片靠包住 `render3D`：每幀 render 完即刻 `drawImage` WebGL canvas。唔好將畫 2D 嘅步驟移去 `requestAnimationFrame` 另一個 callback，否則會錄到黑畫面（冇 `preserveDrawingBuffer`）。
+27. 拍片模式嘅鍵盤處理喺 `window` 捕獲階段（`p_film.js`），要喺其他鍵盤處理之前攔截 Esc；加新快捷鍵唔好再用 H。

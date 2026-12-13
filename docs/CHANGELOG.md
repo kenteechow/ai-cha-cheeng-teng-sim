@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.15.0（2026-12-13）拍片工具
+
+用戶原話：「全部分版做晒」
+
+跟 skill 第 0.3 節「拍片工具」做。新檔 `src/p_film.js`。
+
+- **拍片模式**（H，或者設定 › 拍片）：收埋 HUD、面板、彈數字（`body.film`），鏡頭慢轉（`demoFrame` 入面加 `W3.camT.yaw`），拖鏡頭照用得；H 或者 Esc 返回（Esc 唔會再開設定）。`filmToggle`，已加入快捷鍵表（`KEYS_EXTRA`）。
+- **錄 30 秒**：`filmStart('one')`。MediaRecorder 錄一個 1280×720 嘅 2D canvas（`captureStream(30)`，webm vp9／vp8）；包住 `render3D`，每幀 render 完即刻將 WebGL 畫面 cover 裁切畫落去（同一個 task，唔使開 `preserveDrawingBuffer`），再畫 `filmOverlay`：
+  - 左上：綠點「有 AI · n 個崗位」或者橙點「冇 AI · 隔籬傳統茶記／你間舖」，下面店名。
+  - 底部字幕：設定入面自己打（最多 28 字）；留空就自動寫時間、今日客、人手。
+  - 右下：「模擬 · AI 重構茶餐廳 · hoslab」。
+  - 錄緊頂部有紅掣「● 錄緊 n 秒 · 撳一下停」（DOM，唔會錄入片）。錄完自動下載 `茶記-店名-日期.webm`。
+- **錄前後對比**：`filmStart('ba')`。同一條片：頭 15 秒你間舖，之後自動轉去隔籬（`G.view = 'ctl'`、`liveSwap`），完咗返自己間。
+- 瀏覽器唔支援錄影或者冇 3D，掣會灰咗寫原因。
+- 測試：`tests/v15_test.py`（H 收介面、鏡頭轉、Esc、快捷鍵表、設定入口、錄 3 秒檢查 webm 檔頭、標籤、前後對比中途轉隔籬再返嚟）。
+
 ## v0.14.0（2026-12-13）hoslab 服務展示
 
 用戶原話：「/ai-industry-sim-game 你看怎麽用這個skill 改善我這個模擬器」；「全部分版做晒」

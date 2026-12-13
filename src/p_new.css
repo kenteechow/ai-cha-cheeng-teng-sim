@@ -524,3 +524,10 @@ body:has(#panel.wide:not([hidden])) #toasts { right: 12px; z-index: 15; }
 .swatch { display: flex; gap: 8px; margin: 10px 0; }
 .swatch button { width: 34px; height: 34px; border-radius: 99px; border: 2px solid transparent; cursor: pointer; }
 .swatch button.on { border-color: var(--text-primary); }
+
+/* ── v0.15 拍片工具 ── */
+body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: none !important; }
+.recb { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; background: #d8322a; color: #fff; border: 0; border-radius: 99px; padding: 7px 16px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+.recb[hidden] { display: none; }
+.filmsub { flex: 1; min-width: 200px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; }
+.set-row .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; }
