@@ -1,0 +1,2668 @@
+<!DOCTYPE html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 重構茶餐廳 · 沙盒模擬器</title><meta name="claude:search" content="茶餐廳 AI 經營沙盒模擬器：唔使玩遊戲，直接試 12 個月現金、敏感度、蒙地卡羅同回本比較。深色圖表介面，屬試算表式商業模擬工具。"><style>/* p_base.css — 基本 token（深色預設，淺色跟系統或者手動切換） */
+:root {
+  color-scheme: dark;
+  --bg: #121212; --surface-1: #191919; --surface-2: #222; --surface-3: #2c2c2c; --line: #333;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #777;
+  --grid: #2a2a2a; --axis: #555;
+  --series-1: #338ced; --series-2: #e76624;
+  --pos: #338ced; --neg: #eb6263; --mid: #383838;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  --accent: #f2a600; --chip: #2a2a2a; --chip-on: #3a3a3a;
+  --brand-red: #b3302a; --cash-in: #2fcf78; --cash-out: #ff5b4a;
+  --r: 14px; --font: "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:where(:not([data-theme="dark"])) {
+    color-scheme: light;
+    --bg: #f4f2ee; --surface-1: #ffffff; --surface-2: #f6f6f6; --surface-3: #ececec; --line: #e2e2e2;
+    --text-primary: #191919; --text-secondary: #666; --text-muted: #8a8a8a;
+    --grid: #ececec; --axis: #bbb;
+    --series-1: #257de0; --series-2: #f47230; --pos: #257de0; --neg: #ec4647; --mid: #efefef;
+    --chip: #ececec; --chip-on: #dcdcdc; --cash-in: #138a4c; --cash-out: #d73a2c;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f2ee; --surface-1: #ffffff; --surface-2: #f6f6f6; --surface-3: #ececec; --line: #e2e2e2;
+  --text-primary: #191919; --text-secondary: #666; --text-muted: #8a8a8a;
+  --grid: #ececec; --axis: #bbb;
+  --series-1: #257de0; --series-2: #f47230; --pos: #257de0; --neg: #ec4647; --mid: #efefef;
+  --chip: #ececec; --chip-on: #dcdcdc; --cash-in: #138a4c; --cash-out: #d73a2c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text-primary); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+button, select, input { font-family: inherit; font-size: 13px; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* p_new.css — 新樣式一律加喺尾，後面蓋前面 */
+/* ── 沙盒 ── */
+.sb { max-width: 1240px; margin: 0 auto; padding: 18px 20px 60px; }
+.sb-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sb-brand { font-size: 12px; color: var(--text-secondary); letter-spacing: .08em; }
+.sb-title { font-size: 22px; font-weight: 800; margin: 0; }
+.sb-ver { font-size: 11px; color: var(--text-muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
+.sb-sp { flex: 1; }
+.pill { background: var(--chip); border: 1px solid transparent; border-radius: 99px; padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+.pill:hover { background: var(--chip-on); }
+.pill.on { background: var(--text-primary); color: var(--surface-1); font-weight: 700; }
+.pill:disabled { opacity: .45; cursor: not-allowed; }
+.sb-ctrl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; background: var(--surface-1); border-radius: var(--r); padding: 12px 14px; margin-bottom: 12px; }
+.sb-ctrl label { color: var(--text-secondary); font-size: 12px; margin-right: 6px; }
+.sb-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sb-ctrl select, .sb-ctrl input[type=number] { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.sb-ctrl input[type=number] { width: 72px; }
+.sb-tune { background: var(--surface-1); border-radius: var(--r); padding: 4px 14px; margin-bottom: 12px; }
+.sb-tune summary { cursor: pointer; padding: 8px 0; color: var(--text-secondary); }
+.tune-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 22px; padding: 6px 0 12px; }
+.tune-row { display: grid; grid-template-columns: 110px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; }
+.tune-row output { text-align: right; color: var(--text-secondary); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.card { background: var(--surface-1); border-radius: var(--r); padding: 14px 16px; margin-bottom: 12px; }
+.card h3 { margin: 0 0 4px; font-size: 15px; }
+.card .sub { color: var(--text-secondary); font-size: 12px; margin: 0 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tile { background: var(--surface-1); border-radius: var(--r); padding: 12px 14px; }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-size: 24px; font-weight: 800; margin-top: 2px; }
+.tile .d { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 2px 10px; }
+.badge.ok { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--text-primary); }
+.badge.no { background: color-mix(in srgb, var(--critical) 22%, transparent); color: var(--text-primary); }
+.badge .ic { font-weight: 900; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } .sb { padding: 12px 10px 40px; } }
+.tw { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.t th, table.t td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+table.t th { color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; background: var(--surface-1); }
+table.t tr.sum td { font-weight: 800; border-top: 2px solid var(--axis); }
+.neg { color: var(--neg); } .pos { color: var(--text-primary); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.box { width: 10px; height: 10px; border: 0; border-radius: 3px; }
+.chart { position: relative; }
+.chart svg { display: block; overflow: visible; }
+.chart text { font-family: var(--font); }
+.tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: none; max-width: 280px; }
+.tip b { font-weight: 800; }
+.tip .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.tip .sw { width: 10px; height: 2px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+.acts { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: 12px; color: var(--text-secondary); columns: 2; column-gap: 24px; }
+.acts li { break-inside: avoid; padding: 2px 0; }
+.acts b { color: var(--text-primary); font-weight: 600; }
+.ledger { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 860px) { .ledger { grid-template-columns: 1fr; } .acts { columns: 1; } }
+.lg { background: var(--surface-2); border-radius: 12px; padding: 12px; }
+.lg .h { font-weight: 800; display: flex; justify-content: space-between; }
+.lg .h span { font-variant-numeric: tabular-nums; }
+.lg ul { margin: 8px 0 0; padding-left: 16px; color: var(--text-secondary); font-size: 12px; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+.busy { opacity: .55; pointer-events: none; }
+.src li { margin: 4px 0; font-size: 12px; color: var(--text-secondary); }
+.src li b { color: var(--text-primary); font-weight: 600; }
+
+table.t th.l, table.t td.l { text-align: left; white-space: normal; }
+
+/* ── 遊戲（v0.2） ── */
+[hidden] { display: none !important; }
+body.game { overflow: hidden; }
+#view { position: fixed; inset: 0; background: #0d1626; }
+#view canvas { display: block; }
+.glass { background: color-mix(in srgb, var(--surface-1) 78%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#hud > * { pointer-events: auto; }
+.hud-tl { position: absolute; left: 12px; top: 12px; padding: 10px 12px; min-width: 290px; }
+.tl-name { display: flex; gap: 8px; align-items: center; }
+.tl-name b { font-size: 16px; }
+.tag { font-size: 11px; color: #fff; border-radius: 99px; padding: 1px 8px; }
+.tl-date { font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.hol { color: var(--accent); font-weight: 700; }
+.tl-row { display: flex; align-items: center; gap: 10px; }
+.clock { font-size: 26px; font-weight: 800; letter-spacing: .02em; min-width: 76px; }
+.speeds { display: flex; gap: 4px; }
+.sp { background: var(--chip); border: 0; border-radius: 99px; padding: 5px 9px; cursor: pointer; color: var(--text-primary); }
+.sp.on { background: var(--text-primary); color: var(--surface-1); font-weight: 800; }
+.goalbar { position: absolute; left: 12px; top: 126px; max-width: 420px; padding: 7px 12px; font-size: 12px; }
+.goalbar .gl { float: right; color: var(--text-secondary); margin-left: 10px; }
+.deadline { position: absolute; left: 12px; top: 170px; width: 300px; padding: 10px 12px; font-size: 12px; }
+.hud-tr { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 340px); }
+.kpi { padding: 8px 12px; min-width: 118px; }
+.kpi .k { font-size: 11px; color: var(--text-secondary); }
+.kpi .v { font-size: 18px; font-weight: 800; }
+.kpi .d { font-size: 11px; color: var(--text-muted); }
+.kpi.bad .v { color: var(--neg); } .kpi.warn .v { color: var(--warning); }
+.hud-bl { position: absolute; left: 12px; bottom: 12px; width: 300px; max-height: 42vh; overflow: auto; padding: 8px 10px; font-size: 12px; }
+.lb-h { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+.lb-h span { font-weight: 400; color: var(--text-secondary); font-size: 11px; }
+.lb-row { display: grid; grid-template-columns: 1fr 90px 34px; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
+.lb-row.off { opacity: .55; }
+.lb-row .nm i { font-style: normal; color: var(--text-muted); font-size: 10px; margin-left: 4px; }
+.lb-row .bar, .mbar { height: 6px; background: var(--surface-3); border-radius: 99px; overflow: hidden; display: inline-block; width: 100%; }
+.lb-row .bar b, .mbar b { display: block; height: 100%; border-radius: 99px; background: var(--good); }
+b.y { background: var(--warning) !important; } b.r { background: var(--critical) !important; } b.g { background: var(--good); }
+.lb-row .hr { text-align: right; color: var(--text-secondary); }
+.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; display: flex; gap: 4px; padding: 6px; }
+.dk { position: relative; background: transparent; border: 0; color: var(--text-primary); padding: 8px 12px; border-radius: 12px; cursor: pointer; font-weight: 600; }
+.dk:hover { background: var(--chip); } .dk.on { background: var(--text-primary); color: var(--surface-1); }
+.dk .bd:not(:empty) { position: absolute; top: -6px; right: -4px; background: var(--critical); color: #fff; font-size: 10px; border-radius: 99px; padding: 0 5px; line-height: 16px; white-space: nowrap; }
+.dk.new::after { content: '新'; position: absolute; top: -8px; left: 6px; background: var(--accent); color: #111; font-size: 10px; font-weight: 800; border-radius: 99px; padding: 0 5px; }
+.hud-br { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+.visit { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 8px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.pill.on { background: var(--text-primary); color: var(--surface-1); }
+#panel { position: fixed; right: 12px; top: 96px; bottom: 76px; width: min(460px, calc(100vw - 24px)); z-index: 20; display: flex; flex-direction: column; overflow: hidden; }
+#panel .ph { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 6px; }
+#panel h2 { margin: 0; font-size: 17px; }
+.x { background: var(--chip); border: 0; color: var(--text-primary); width: 30px; height: 30px; border-radius: 99px; font-size: 18px; cursor: pointer; }
+.subs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; border-bottom: 1px solid var(--line); }
+.sub { background: var(--chip); border: 0; color: var(--text-primary); border-radius: 99px; padding: 5px 10px; cursor: pointer; font-size: 12px; }
+.sub.on { background: var(--text-primary); color: var(--surface-1); font-weight: 700; }
+.sub em { font-style: normal; font-size: 10px; margin-left: 5px; background: var(--accent); color: #111; border-radius: 99px; padding: 0 5px; }
+.pbody { flex: 1; overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; scrollbar-gutter: stable; }
+.pbody > * { flex-shrink: 0; }
+.pbody .card { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 0; }
+.pbody .card.hi { outline: 2px solid var(--series-1); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.st { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.st .k { font-size: 11px; color: var(--text-secondary); } .st .v { font-size: 17px; font-weight: 800; } .st .d { font-size: 11px; color: var(--text-muted); }
+.st.bad .v { color: var(--neg); } .st.warn .v { color: var(--warning); }
+.row { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 3px 0; }
+.row .mbar { flex: 1; }
+.row3 { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.row3 b { color: var(--text-primary); }
+.fine { font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 12px; margin-top: 6px; }
+.kv b { text-align: right; } .neg { color: var(--neg); }
+.ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-secondary); }
+details.card summary { display: flex; justify-content: space-between; cursor: pointer; list-style: none; }
+details.card summary::-webkit-details-marker { display: none; }
+.tag2 { font-size: 11px; background: var(--chip); border-radius: 99px; padding: 1px 8px; color: var(--text-secondary); }
+.tag2.gold { background: #6b5316; color: #ffe08a; } .tag2.red { background: #6b1e1e; color: #ffd0d0; }
+.card.staff .row:first-child { justify-content: flex-start; }
+.log { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.log li { padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.log .at { color: var(--text-muted); margin-right: 6px; } .log b { margin-right: 6px; }
+.log li.c-ai b { color: var(--series-1); } .log li.c-event b { color: var(--warning); } .log li.c-staff b { color: var(--neg); }
+.vs { display: grid; grid-template-columns: 1fr 96px 96px; gap: 6px; font-size: 12px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.vs b { text-align: right; } .vs .ctl { color: var(--series-2); }
+.vs.head { order: -1; font-weight: 700; color: var(--text-secondary); }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin-top: 6px; }
+.flow > i { align-self: center; color: var(--text-muted); font-style: normal; }
+.fs { border-radius: 8px; padding: 6px 8px 6px 10px; font-size: 11px; line-height: 1.45; display: flex; flex-direction: column; min-width: 96px; color: var(--text-secondary); background: var(--surface-3); border: 1px solid transparent; box-shadow: inset 3px 0 0 var(--fs-c, var(--text-muted)); }
+.fs b { font-size: 12px; color: var(--text-primary); font-weight: 600; }
+.fs.green { --fs-c: color-mix(in srgb, var(--good) 70%, var(--surface-2)); }
+.fs.blue { --fs-c: var(--series-1); } .fs.blue .ai { color: color-mix(in srgb, var(--series-1) 65%, var(--text-primary)); }
+.fs.red { --fs-c: var(--critical); background: color-mix(in srgb, var(--critical) 12%, var(--surface-3)); } .fs .why { color: #ff9f9f; }
+.fs.grey { --fs-c: var(--text-muted); opacity: .6; }
+.fs.hot { border-color: var(--text-muted); }
+.lgd { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+.lgd.g { background: color-mix(in srgb, var(--good) 70%, var(--surface-2)); } .lgd.b { background: var(--series-1); } .lgd.r { background: var(--critical); } .lgd.n { background: var(--text-muted); }
+.stats.s4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stats.s4 .v { font-size: 15px; }
+.flsum { font-size: 12px; color: var(--text-secondary); margin: 3px 0 0; } .flsum b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; } .flsum b.neg { color: #ff9f9f; }
+.cbars { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 8px; align-items: center; margin-top: 6px; font-size: 12px; }
+.cbars .cl { color: var(--text-secondary); white-space: nowrap; } .cbars .cv { text-align: right; } .cbars .cp { text-align: right; color: var(--text-secondary); min-width: 30px; }
+.cbars .cb { height: 8px; background: color-mix(in srgb, var(--text-muted) 18%, transparent); border-radius: 4px; overflow: hidden; } .cbars .cb b { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.pm { font-style: normal; font-size: 11px; color: var(--text-secondary); margin-left: 8px; font-weight: 400; }
+#toasts { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast { background: var(--surface-3); color: var(--text-primary); border-radius: 12px; padding: 8px 14px; font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: opacity .4s, transform .4s; max-width: min(640px, 90vw); }
+.toast.out { opacity: 0; transform: translateY(8px); }
+#modalWrap { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#modalWrap[hidden] { display: none; }
+.modal { width: min(560px, 100%); max-height: 88vh; display: flex; flex-direction: column; }
+.modal.wide { width: min(860px, 100%); }
+.modal .mh { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 4px; }
+.modal h2 { margin: 0; font-size: 18px; }
+.modal .mb { padding: 8px 16px; overflow-y: auto; }
+.modal .mb > * { flex-shrink: 0; }
+.modal .mf { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.btn { background: var(--chip); color: var(--text-primary); border: 0; border-radius: 12px; padding: 9px 14px; cursor: pointer; font-weight: 600; }
+.btn:hover { background: var(--chip-on); } .btn.pri { background: var(--accent); color: #111; } .btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.big { font-size: 16px; padding: 12px 22px; }
+.story { font-size: 15px; line-height: 1.7; }
+.set { display: flex; flex-direction: column; gap: 10px; }
+.set-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.set-row .lab { width: 72px; color: var(--text-secondary); font-size: 12px; }
+.set-row input[type=range] { width: 160px; }
+#title { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; padding: 16px; display: flex; }
+#title[hidden] { display: none; }
+.tp { width: min(430px, calc(100vw - 32px)); padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.tp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tp .brand { font-size: 11px; letter-spacing: .08em; color: var(--text-secondary); }
+.tp h1 { font-size: 34px; margin: 4px 0 2px; line-height: 1.1; }
+.tp .lead { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.cont { text-align: left; background: var(--accent); color: #111; border: 0; border-radius: 14px; padding: 10px 14px; cursor: pointer; display: flex; flex-direction: column; }
+.cont span { font-size: 12px; }
+.ops { display: flex; flex-direction: column; gap: 6px; }
+.op { display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: center; text-align: left; background: var(--surface-2); color: var(--text-primary); border: 1px solid transparent; border-radius: 12px; padding: 9px 10px; cursor: pointer; }
+.op.on { border-color: var(--text-primary); }
+.op i { width: 6px; height: 34px; border-radius: 99px; }
+.op .on1 { display: flex; flex-direction: column; } .op .on1 em { font-style: normal; font-size: 12px; color: var(--text-secondary); }
+.op .on2 { font-size: 11px; color: var(--text-secondary); text-align: right; }
+.opd { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.tp-bot { display: flex; gap: 8px; }
+#sbWrap { position: fixed; inset: 0; z-index: 45; overflow-y: auto; background: var(--bg); }
+#sbWrap[hidden] { display: none; }
+.sbback { position: sticky; top: 0; z-index: 2; padding: 10px 20px; background: var(--bg); }
+#bubble { position: fixed; z-index: 35; background: var(--surface-3); border-radius: 12px; padding: 8px 12px; font-size: 13px; max-width: 260px; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+#fail { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 50; background: var(--surface-2); padding: 12px 18px; border-radius: 12px; }
+@media (max-width: 860px) {
+  .hud-tr { max-width: calc(100vw - 24px); top: auto; bottom: 64px; right: 12px; left: 12px; justify-content: flex-start; }
+  .kpi { min-width: 0; padding: 6px 8px; } .kpi .v { font-size: 14px; } .kpi .d { display: none; }
+  .hud-bl { display: none; } .goalbar { display: none; }
+  .hud-tl { min-width: 0; right: 12px; }
+  #panel { top: 12px; bottom: 64px; right: 12px; left: 12px; width: auto; }
+  .dock { left: 8px; right: 8px; transform: none; overflow-x: auto; }
+  .hud-br { bottom: auto; top: 112px; }
+}
+
+/* ── v0.3：AI 面板、事件、策略、員工 ── */
+#pops { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+
+.pips { display: inline-flex; gap: 3px; } .pips i { width: 10px; height: 10px; border-radius: 3px; background: var(--surface-3); } .pips i.on { background: var(--series-1); }
+.grp { display: flex; flex-direction: column; gap: 2px; }
+.orow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n p btn" "e e e"; gap: 1px 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); }
+.orow .lnk { grid-area: n; } .orow .pips { grid-area: p; } .orow .mini, .orow > .st { grid-area: btn; }
+.orow .st { grid-area: s; font-size: 11px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
+.orow .eff { grid-area: e; font-size: 11px; color: var(--text-muted); }
+#panel.wide { width: min(800px, calc(100vw - 24px)); }
+.ovgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ovcol { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 760px) { .ovgrid { grid-template-columns: 1fr; } }
+.mbar.sm { height: 5px; }
+.lnk { background: none; border: 0; color: var(--text-primary); text-align: left; cursor: pointer; padding: 0; font-size: 13px; }
+.lnk b { color: var(--accent); }
+.mini { background: var(--chip); color: var(--text-primary); border: 0; border-radius: 99px; padding: 4px 9px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.mini:hover { background: var(--chip-on); } .mini.danger { color: #ffb3b3; } .mini:disabled { opacity: .45; cursor: not-allowed; }
+.btn.sm { padding: 6px 10px; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { background: var(--chip); color: var(--text-primary); border: 0; border-radius: 99px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.chip.on { background: var(--text-primary); color: var(--surface-1); font-weight: 700; }
+.lv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 520px) { .lv3 { grid-template-columns: 1fr; } }
+.lvc { background: var(--surface-2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 2px; border: 1px solid transparent; }
+.lvc.cur { border-color: var(--series-1); }
+.lvc .lvh { display: flex; gap: 4px; align-items: center; } .lvc .lt { font-size: 12px; }
+.lvc .fine { font-size: 11px; margin: 1px 0; } .lvc .eff2 { color: var(--text-primary); }
+.lvc .btn { margin-top: auto; }
+.fine.warn { color: var(--warning); }
+.erow { display: grid; grid-template-columns: 56px 1fr; gap: 8px; font-size: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.erow.cur { color: var(--text-primary); font-weight: 700; } .erow i { font-style: normal; color: var(--text-muted); }
+.stats2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .stats2 .card p { margin: 4px 0; font-size: 13px; }
+.arow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.arow > span:first-child { width: 100%; font-weight: 700; }
+.ac { display: inline-flex; gap: 6px; align-items: center; background: var(--surface-3); border-radius: 8px; padding: 3px 6px; }
+.ac i { font-style: normal; color: var(--text-secondary); } .ac i.neg { color: var(--neg); } .ac i.gain { color: var(--cash-in); font-weight: 600; }
+.aiday { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.aiday li { display: grid; grid-template-columns: 44px 22px 1fr; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.aiday .seal { background: var(--series-1); color: #fff; border-radius: 6px; text-align: center; height: 20px; }
+.aiday .tx i { display: block; font-style: normal; color: var(--text-muted); }
+.chs { display: grid; gap: 6px; margin: 8px 0; }
+.ch { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; font: inherit; font-size: 13px; text-align: left; color: var(--text-primary); border: 1px solid transparent; cursor: pointer; gap: 1px; }
+button.ch:hover { border-color: var(--series-1); background: color-mix(in srgb, var(--series-1) 12%, var(--surface-2)); }
+button.ch:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+button.ch b { font-size: 14px; }
+.pro { color: #7fd69a; font-size: 12px; } .con { color: #ff9f9f; font-size: 12px; }
+.opts { display: grid; gap: 6px; }
+.optc { text-align: left; background: var(--surface-2); color: var(--text-primary); border: 1px solid transparent; border-radius: 12px; padding: 9px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.optc.on { border-color: var(--series-1); } .optc em { font-style: normal; font-size: 10px; background: var(--series-1); color: #fff; border-radius: 99px; padding: 0 6px; margin-left: 6px; }
+.optc:disabled { opacity: .55; cursor: not-allowed; }
+.days { display: flex; gap: 4px; margin: 6px 0; } .day { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--surface-3); color: var(--text-secondary); cursor: pointer; } .day.on { background: var(--series-1); color: #fff; font-weight: 700; }
+.acts2 { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rota { font-size: 12px; margin: 8px 0; } .rh, .rr { display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)) 28px; gap: 3px; align-items: center; padding: 1px 0; }
+.rh b { text-align: center; color: var(--text-secondary); font-weight: 500; } .rh b.shut { opacity: .45; }
+.rr > span:first-child { line-height: 1.1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .rr > span:first-child em { display: block; font-style: normal; font-size: 10px; color: var(--text-muted); }
+.rr > span.num { text-align: right; color: var(--text-secondary); } .rr > span.num.bad { color: #ff9f9f; }
+.rr i { font-style: normal; font-size: 10px; text-align: center; line-height: 12px; height: 28px; padding-top: 2px; box-sizing: border-box; border-radius: 4px; background: var(--surface-3); color: var(--text-muted); cursor: pointer; white-space: nowrap; overflow: hidden; border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+.rr i.on { color: var(--text-primary); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--good) 70%, var(--surface-3)); }
+.rr i.warn { box-shadow: inset 0 -2px 0 var(--warning); } .rr i.sel { border-color: var(--series-1); } .rr i.shut { opacity: .4; }
+.t.need { width: 100%; font-size: 12px; margin-top: 6px; } .t.need td, .t.need th { text-align: center; padding: 4px 3px; } .t.need td:first-child { text-align: left; }
+.t.need td.ok { color: var(--text-primary); } .t.need td.warn { color: var(--warning); } .t.need td.bad { color: #ff9f9f; font-weight: 700; } .t.need td span { font-size: 10px; font-weight: 400; }
+.chip em.gap { font-style: normal; font-size: 10px; color: #ff9f9f; }
+.rels { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; } .rel { font-size: 11.5px; color: var(--text-secondary); } .rel.feud { color: #ffb3a8; } .rel.friend { color: #9fdcb0; }
+.tsk { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; font-size: 11px; color: var(--text-secondary); } .tsk .ok { color: #7fd69a; text-decoration: line-through; }
+.deadline .mbar { margin-top: 4px; }
+.row.big b { font-size: 16px; } .big { font-size: 18px; }
+
+.ovhead { margin: 0; font-size: 12px; color: var(--text-secondary); } .ovhead b { color: var(--text-primary); }
+.grp .row { margin: 0 0 2px; }
+.orow .st { flex-direction: row; align-items: center; gap: 6px; } .orow .st .mbar { width: 40px; }
+.ovgrid .card { padding: 8px 10px; }
+#panel.wide { top: 12px; }
+.orow .eff { display: flex; align-items: center; gap: 4px; } .orow .eff i { font-style: normal; color: var(--text-secondary); } .orow .eff .mbar { width: 34px; flex: none; }
+.orow { padding: 3px 0; } .orow .mini { padding: 3px 8px; }
+.orow { padding: 2px 0; gap: 0 8px; } .orow .lnk { font-size: 12.5px; line-height: 20px; }
+.orow .mini { padding: 1px 8px; line-height: 18px; } .orow .pips i { width: 9px; height: 9px; }
+.orow .eff { font-size: 10.5px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.orow .eff .mbar { display: inline-block; vertical-align: middle; margin-right: 4px; }
+.grp .row { margin: 0; line-height: 20px; } .ovgrid .card { padding: 6px 10px; } .ovcol, .ovgrid { gap: 6px; }
+.orow > .st { white-space: nowrap; font-size: 11px; }
+#panel.wide .pbody { padding: 8px 10px 10px; gap: 6px; }
+@media (max-height: 760px) {
+  .orow { padding: 1px 0; } .orow .lnk { line-height: 18px; font-size: 12px; } .orow .mini { line-height: 15px; font-size: 10.5px; }
+  .orow .eff { line-height: 13px; font-size: 10px; } .grp .row { line-height: 18px; } .ovgrid .card { padding: 4px 8px; }
+  #panel .ph { padding: 8px 12px 4px; } .subs { padding-bottom: 6px; }
+}
+
+/* 宣傳同優惠：客群效果 */
+.segfx { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.segfx span { font-size: 11.5px; border-radius: 99px; padding: 1px 8px; background: var(--chip); color: var(--text-primary); }
+.segfx span.up { box-shadow: inset 3px 0 0 var(--good); } .segfx span.dn { box-shadow: inset 3px 0 0 var(--critical); }
+.segbar { display: flex; height: 22px; border-radius: 8px; overflow: hidden; margin: 6px 0 2px; gap: 2px; }
+.segbar span { background: var(--surface-2); font-size: 11px; line-height: 22px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: clip; min-width: 0; }
+.segbar span:nth-child(1) { background: color-mix(in srgb, var(--series-1) 40%, var(--surface-2)); }
+.segbar span:nth-child(2) { background: color-mix(in srgb, var(--series-2) 40%, var(--surface-2)); }
+.segbar span:nth-child(3) { background: color-mix(in srgb, var(--series-1) 22%, var(--surface-2)); }
+.segbar span:nth-child(4) { background: color-mix(in srgb, var(--series-2) 22%, var(--surface-2)); }
+.card.promo .row { align-items: flex-start; gap: 8px; } .card.promo .row .btn { flex: none; }
+.card.promo p.fine { margin: 2px 0; }
+.segline { font-size: 12.5px; margin: 6px 0 2px; } .segline b { font-variant-numeric: tabular-nums; }
+.ch.badc { box-shadow: inset 3px 0 0 var(--critical); }
+div.ch { cursor: default; }
+.deal { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; } .airec { font-style: normal; font-size: 10px; background: color-mix(in srgb, var(--series-1) 30%, transparent); border-radius: 99px; padding: 0 6px; margin-left: 4px; }
+.menuGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.menuCat .mi { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.menuCat .mi:last-child { border-bottom: 0; } .mi .mn i { display: block; font-style: normal; font-size: 10.5px; color: var(--text-muted); } .mi .mp { font-weight: 700; } .mi .mc { font-size: 11px; color: var(--text-secondary); }
+table.sales td.neg { color: #ff9f9f; } table.sales td.pos { color: #9fdcb0; }
+.thb { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; } .thb.on { color: var(--text-primary); }
+
+/* ── v0.8 視覺（v0.8.2 起底色同招牌改返中性灰，用戶話太出彩）── */
+.glass { background: color-mix(in srgb, var(--surface-1) 90%, transparent); border-color: color-mix(in srgb, var(--line) 85%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.pbody .card, .st { background: var(--surface-2); }
+.tl-name .tag { background: transparent !important; border: 1px solid var(--line); color: var(--text-secondary); }
+.clock { font-size: 28px; }
+.kpi .v { letter-spacing: .01em; }
+.btn.pri { background: var(--accent); color: #1c1704; }
+.btn.pri:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.chip.on, .sp.on, .dk.on { background: var(--text-primary); color: var(--surface-1); }
+.pbody .card.hi { outline: 1.5px solid color-mix(in srgb, var(--accent) 75%, transparent); }
+.mbar { background: color-mix(in srgb, var(--text-muted) 22%, transparent); }
+#toasts { top: 108px; bottom: auto; }
+.toast { background: color-mix(in srgb, var(--surface-3) 94%, transparent); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--accent), 0 8px 22px rgba(0, 0, 0, .35); }
+.modal h2 { font-size: 19px; letter-spacing: .01em; }
+/* 收銀位每個鐘彈一次結賬總額（實色綠底白字） */
+.pophr { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 12px 6px; border-radius: 10px; background: #15874a; color: #fff; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; box-shadow: 0 8px 20px rgba(0,0,0,.4); animation: pophr 2.9s cubic-bezier(.2,.8,.2,1) forwards; }
+.pophr b { font-size: 20px; font-weight: 900; line-height: 1.15; }
+.pophr span { font-size: 11.5px; font-weight: 600; opacity: .92; }
+.pophr .pk2 { font-size: 12px; font-weight: 800; opacity: 1; background: rgba(0,0,0,.18); border-radius: 6px; padding: 0 6px; margin-top: 1px; }
+@keyframes pophr { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.85); } 12% { opacity: 1; transform: translate(-50%, -60%) scale(1.04); } 20% { transform: translate(-50%, -60%) scale(1); } 78% { opacity: 1; transform: translate(-50%, -80%); } 100% { opacity: 0; transform: translate(-50%, -110%); } }
+@media (prefers-reduced-motion: reduce) { .pophr { animation-duration: .01s; } }
+.menuCat .mi .mp { color: var(--accent); }
+table.sales td:nth-child(2) { white-space: nowrap; }
+/* v0.9：座位同空間（平面圖、枱款步進器） */
+.plancard { padding: 8px; }
+.plan2d { display: block; width: 100%; max-height: 300px; }
+.plan2d .fl { fill: var(--surface-2); stroke: var(--axis); stroke-width: .06; }
+.plan2d .zone { fill: color-mix(in srgb, var(--text-muted) 14%, transparent); }
+.plan2d text { fill: var(--text-secondary); font-size: .42px; text-anchor: middle; dominant-baseline: middle; }
+.plan2d text.v { writing-mode: vertical-rl; }
+.plan2d text.s { font-size: .36px; }
+.plan2d .door { fill: var(--accent); }
+.plan2d .tb { fill: color-mix(in srgb, var(--text-primary) 55%, var(--surface-2)); }
+.plan2d .st { fill: #c0392b; }
+.plan2d .bn { fill: #8f2f2a; }
+.plan2d .empty { fill: none; stroke: var(--text-muted); stroke-width: .03; stroke-dasharray: .12 .1; }
+.lrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.lrow:last-child { border-bottom: 0; }
+.lrow > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lstep { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lstep b { min-width: 2ch; text-align: center; font-size: 15px; }
+.fine.bad { color: var(--neg); }
+/* 六格 HUD：窄啲嘅畫面收細、唔顯示細字（1100×680 一排放得落） */
+@media (max-width: 1240px) and (min-width: 861px) {
+  .kpi { min-width: 0; padding: 7px 10px; } .kpi .v { font-size: 16px; } .kpi .d { display: none; }
+}
+/* 示範卡 */
+.democard { position: fixed; left: 324px; bottom: 76px; width: min(380px, calc(100vw - 340px)); z-index: 58; padding: 10px 12px; font-size: 13px; }
+.democard p { margin: 6px 0; line-height: 1.6; }
+@media (max-width: 860px) { .democard { left: 12px; right: 12px; top: 12px; bottom: auto; width: auto; } }
+/* 每週保本（目標欄） */
+.goalbar .gbase.sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.goalbar .gl.pos { color: var(--cash-in); font-weight: 700; }
+.goalbar .gbar { height: 6px; border-radius: 99px; background: var(--surface-3); margin: 5px 0 4px; overflow: hidden; }
+.goalbar .gbar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.goalbar .gbar.ok i { background: var(--cash-in); }
+.goalbar .fine { font-size: 11px; line-height: 1.45; }
+.goalbar > div > div:first-child, .goalbar > div:first-child:not(.gbase) { display: flex; align-items: baseline; gap: 8px; }
+.goalbar .gl { float: none; margin-left: auto; white-space: nowrap; flex: none; }
+/* v0.10：空間面板（廚房平面圖、設備卡） */
+.plan2d .pk { fill: #9a6a45; }
+.plan2d.kplan { max-height: 190px; }
+.plan2d .k-stove { fill: #3a3d40; }
+.plan2d .k-prep { fill: #8c9297; }
+.plan2d .k-wash { fill: #6f8494; }
+.plan2d .k-fridge { fill: #c9ced1; }
+.plan2d .k-roast { fill: #8a5a3c; }
+.plan2d.kplan text { fill: #fff; font-size: .3px; }
+.plan2d.kplan .k-fridge + text { fill: #222; }
+.plan2d.kplan text.s { fill: var(--text-secondary); }
+.plan2d .kw.wall { fill: var(--axis); }
+.plan2d .kw.glass { fill: #8fc7d6; }
+.plan2d .kw.open { fill: #5f9e8a; }
+.nextnote { color: var(--accent); }
+.dk { white-space: nowrap; }
+@media (max-width: 1240px) { .dk { padding: 8px 9px; font-size: 13.5px; } }
+.eqb { flex: none; min-width: 64px; }
+.lrow b .fine { font-weight: 400; }
+.mi.off .mn, .mi.off .mp, .mi.off .mc { opacity: .55; }
+.mi .req { font-style: normal; font-size: 11px; color: var(--text-secondary); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+.t.trn td, .t.trn th { padding: 4px 6px; }
+.t.trn .btn.sm { padding: 3px 10px; }
+/* 回本比較 */
+.pbr { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pbr:last-child { border-bottom: 0; }
+.pbr > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pbr > div:first-child b { display: inline; }
+.pbv { display: flex; flex-direction: column; gap: 3px; }
+.pbv b.bad { color: var(--text-muted); }
+.pbbar { position: relative; height: 6px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
+.pbbar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+.pbbar i.pos { background: var(--cash-in); } .pbbar i.neg { background: var(--cash-out, #d64545); }
+.pbbar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+.pbn { display: flex; align-items: baseline; gap: 8px; }
+.pbg { font-style: normal; font-size: 11px; color: var(--text-secondary); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+/* 每週顧問（目標欄） */
+.goalbar .gadv { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.goalbar .gadv > div { grid-column: 1; }
+.goalbar .gadv .btn { grid-column: 2; grid-row: 1 / span 2; }
+.goalbar .gadv b { color: var(--accent); }
+/* 熟客、員工辭職風險 */
+.regc .row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.regc .lt { margin-left: auto; font-size: 12px; color: var(--text-secondary); }
+.regc .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; align-self: center; }
+.regc .dot.ok { background: var(--cash-in); } .regc .dot.warn { background: #e0a400; } .regc .dot.risk { background: var(--cash-out, #d64545); } .regc .dot.gone { background: var(--text-muted); }
+.regc.st-gone { opacity: .75; }
+.qrisk { color: #e0a400; } .qrisk.lv3 { color: var(--cash-out, #d64545); font-weight: 700; }
+/* v0.12：顧問行唔好俾 flex 拆字；通知排喺目標框右邊，唔好疊住 */
+.goalbar .gadv > div:first-child { display: block; }
+.goalbar .gadv b { white-space: nowrap; margin-right: 4px; }
+#toasts { left: 444px; right: 12px; transform: none; }
+#toasts .toast { max-width: min(600px, 100%); }
+@media (max-width: 760px) { #toasts { left: 12px; } }
+/* 開咗面板：位夠就排喺面板左邊；唔夠位就退到面板後面，唔遮內容 */
+body:has(#panel:not([hidden])) #toasts { right: 484px; }
+@media (max-width: 1240px) { body:has(#panel:not([hidden])) #toasts { right: 12px; z-index: 15; } }
+body:has(#panel.wide:not([hidden])) #toasts { right: 12px; z-index: 15; }
+/* v0.12.1 菜牌：每個時段頂部寫跟餐加幾錢 */
+.menuCat .madd { font-size: 12px; color: var(--text-secondary); background: var(--surface-3); border-radius: 6px; padding: 4px 8px; margin: 2px 0 4px; }
+.menuCat .madd b { color: var(--text-primary); font-weight: 700; }
+.menuCat .madd .sep { margin: 0 6px; color: var(--text-muted); }
+.gainT { color: var(--cash-in); font-weight: 700; }
+
+/* ── v0.13 跳轉同易用 ── */
+.pbody { overflow-anchor: none; } /* 撳掣唔好令面板自己捲走 */
+#panel .ph h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel .ph .crumb { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.pback { background: var(--chip); color: var(--text-primary); border: 0; border-radius: 99px; padding: 4px 10px; margin-right: 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.pback:hover { background: var(--chip-on); }
+.prel { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 12px 0; font-size: 11px; color: var(--text-muted); }
+.prel > span { margin-right: 2px; }
+.kpi.go { cursor: pointer; } .kpi.go:hover { outline: 1px solid var(--line); }
+.kpi.bad { box-shadow: inset 3px 0 0 var(--critical); } .kpi.warn { box-shadow: inset 3px 0 0 var(--warning); }
+.kpi .k .q { display: inline-block; margin-left: 4px; width: 13px; height: 13px; line-height: 13px; text-align: center; border-radius: 99px; background: var(--chip); color: var(--text-muted); font-size: 9px; vertical-align: 1px; }
+.kpi .kd { font-style: normal; font-size: 10.5px; font-weight: 700; margin-left: 5px; vertical-align: 2px; }
+.kpi .kd.up { color: var(--cash-in); } .kpi .kd.dn { color: var(--cash-out); }
+.todo { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.card > b + .todo { border-top: 0; }
+.todo .tdot { width: 8px; height: 8px; border-radius: 99px; background: var(--text-muted); }
+.todo.lv-r .tdot { background: var(--critical); } .todo.lv-y .tdot { background: var(--warning); } .todo.lv-ok .tdot { background: var(--good); }
+.todo.lv-ok .tt { color: var(--text-muted); }
+.nlink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.nlink:hover { color: var(--accent); }
+.card.flash { animation: cardFlash 1.6s ease; }
+@keyframes cardFlash { 0%, 60% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.findq { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 15px; }
+.findl { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 52vh; overflow-y: auto; }
+.findi { text-align: left; background: transparent; color: var(--text-primary); border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; font-size: 14px; }
+.findi:hover, .findi.on { background: var(--chip-on); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+.keys kbd { font-family: inherit; font-size: 12px; background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; justify-self: start; white-space: nowrap; }
+.log li.imp b { color: var(--accent); }
+.goalbar .gtut { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.goalbar .gtut b { color: var(--good); white-space: nowrap; }
+.goalbar .gtut .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slots { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; }
+.slots summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.slot { display: flex; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.slots summary + .slot { margin-top: 6px; }
+.slot .si { flex: 1; min-width: 140px; color: var(--text-secondary); }
+.slot .pill { padding: 3px 10px; font-size: 12px; }
+.mini.warnb { background: var(--critical); color: #fff; }
+
+/* ── v0.14 hoslab 服務展示 ── */
+.segp { display: flex; flex-wrap: wrap; gap: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); align-self: flex-start; }
+.segp button { background: var(--surface-2); color: var(--text-primary); border: 0; border-right: 1px solid var(--line); padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.segp button:last-child { border-right: 0; }
+.segp button.on { background: var(--series-1); color: #fff; font-weight: 700; }
+.segp button:disabled { opacity: .45; cursor: not-allowed; }
+.segd { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; padding: 4px 2px; }
+.segd .pro { color: var(--cash-in); } .segd .con { color: var(--cash-out); }
+.cta { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.cta .qr { background: #fff; border-radius: 6px; padding: 4px; flex: none; }
+.hosg { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0; }
+.hosg .card { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.hosg .hp { color: var(--accent); font-weight: 800; }
+.cugrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.cuf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+.cuf input, .cuf select { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 14px; }
+.card.dg .row3 { flex-wrap: wrap; gap: 4px 14px; }
+.card.dg.top { outline: 1px solid color-mix(in srgb, var(--cash-in) 55%, transparent); }
+.num.pos, b.pos { color: var(--cash-in); } .num.neg, b.neg { color: var(--cash-out); }
+.cardwrap { display: flex; justify-content: center; }
+.cardwrap canvas { width: min(100%, 360px); height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.goalbar .gch3 { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.goalbar .gch3 > div:first-child { display: flex; gap: 8px; align-items: baseline; }
+.goalbar .gch3 .gl { font-size: 16px; font-weight: 800; color: var(--text-primary); }
+.goalbar .gch3 .gl.neg { color: var(--cash-out); }
+.goalbar .gch3 .mini { align-self: flex-start; }
+.lb { margin: 4px 0 0; padding-left: 20px; font-size: 12.5px; }
+.lb li { margin: 2px 0; } .lb li span { margin-left: 8px; }
+.swatch { display: flex; gap: 8px; margin: 10px 0; }
+.swatch button { width: 34px; height: 34px; border-radius: 99px; border: 2px solid transparent; cursor: pointer; }
+.swatch button.on { border-color: var(--text-primary); }
+
+/* ── v0.15 拍片工具 ── */
+body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: none !important; }
+.recb { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; background: #d8322a; color: #fff; border: 0; border-radius: 99px; padding: 7px 16px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+.recb[hidden] { display: none; }
+.filmsub { flex: 1; min-width: 200px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; }
+.set-row .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+
+/* ── v0.16 現實感 ── */
+.osteps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+.ostep { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border-left: 4px solid var(--cash-in); font-size: 12.5px; }
+.ostep.a { border-left-color: var(--series-1); }
+.ostep.slow { outline: 2px solid var(--accent); }
+.ostep .ow { font-weight: 700; font-size: 12px; }
+.ostep.h .ow { color: var(--cash-in); } .ostep.a .ow { color: var(--series-1); }
+.card.sev { margin-top: 8px; border-left: 4px solid var(--cash-out); }
+.fcsvg { width: 100%; height: auto; display: block; }
+.fcsvg text { font-size: 11px; fill: var(--text-secondary); }
+.fcsvg polyline { fill: none; stroke-width: 2.4; }
+.fcsvg .lo { stroke: var(--cash-out); stroke-dasharray: 6 4; } .fcsvg .mid { stroke: var(--series-1); } .fcsvg .hi { stroke: var(--cash-in); stroke-dasharray: 2 3; }
+.fcsvg .zero { stroke: var(--cash-out); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .8; } .fcsvg .zt { fill: var(--cash-out); }
+.fclg { display: flex; gap: 14px; font-size: 12px; margin-top: 4px; }
+.fclg span::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; }
+.fclg .lo::before { background: var(--cash-out); } .fclg .mid::before { background: var(--series-1); } .fclg .hi::before { background: var(--cash-in); }
+.fca { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.fca > div { display: flex; flex-direction: column; gap: 2px; }
+
+/* ── v0.17 落雨 ── */
+.tl-name .rainc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--series-1) 26%, transparent); color: var(--text-primary); white-space: nowrap; cursor: help; }
+</style></head><body class=""><div class="sb" id="sb"></div><script>/* ==== p_consts ==== */
+/* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
+var VERSION = 'v0.17.0';
+var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
+var DAY_MS = 86400000;
+
+/* 固定種子隨機數（mulberry32） */
+function makeRng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/* 由種子同編號整一個獨立隨機數（唔受其他地方抽咗幾多次影響） */
+function RS(seed, n) { return makeRng((seed * 2654435761 + n * 40503) >>> 0)(); }
+
+function isoOf(day) {
+  var d = new Date(START_UTC + day * DAY_MS);
+  return d.toISOString().slice(0, 10);
+}
+function dowOf(day) { return day % 7; } /* 0=星期一 … 6=星期日 */
+function monthOf(day) { var d = new Date(START_UTC + day * DAY_MS); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+function monthLabel(m) { return Math.floor(m / 12) + '年' + (m % 12 + 1) + '月'; }
+var WEEKDAY_ZH = ['一', '二', '三', '四', '五', '六', '日'];
+
+/* 公眾假期：2027 年按政府憲報；2028 年起按《公眾假期條例》規則估算（標明「估算」） */
+var HOLIDAYS = {
+  '2027-01-01': ['一月一日', 1], '2027-02-06': ['農曆年初一', 1], '2027-02-08': ['農曆年初三', 1], '2027-02-09': ['農曆年初四（補假）', 1],
+  '2027-03-26': ['耶穌受難節', 0], '2027-03-27': ['耶穌受難節翌日', 0], '2027-03-29': ['復活節星期一', 1], '2027-04-05': ['清明節', 1],
+  '2027-05-01': ['勞動節', 1], '2027-05-13': ['佛誕', 1], '2027-06-09': ['端午節', 1], '2027-07-01': ['香港特別行政區成立紀念日', 1],
+  '2027-09-16': ['中秋節翌日', 1], '2027-10-01': ['國慶日', 1], '2027-10-08': ['重陽節', 1], '2027-12-25': ['聖誕節', 1], '2027-12-27': ['聖誕節後第一個周日', 1],
+  /* 2028 估算 */
+  '2028-01-01': ['一月一日（估算）', 1], '2028-01-26': ['農曆年初一（估算）', 1], '2028-01-27': ['農曆年初二（估算）', 1], '2028-01-28': ['農曆年初三（估算）', 1],
+  '2028-04-04': ['清明節（估算）', 1], '2028-04-14': ['耶穌受難節（估算）', 1], '2028-04-15': ['耶穌受難節翌日（估算）', 0], '2028-04-17': ['復活節星期一（估算）', 1],
+  '2028-05-01': ['勞動節（估算）', 1], '2028-05-02': ['佛誕（估算）', 1], '2028-05-29': ['端午節翌日（估算）', 1], '2028-07-01': ['香港特別行政區成立紀念日（估算）', 1],
+  '2028-10-02': ['國慶日翌日（估算）', 1], '2028-10-04': ['中秋節翌日（估算）', 1], '2028-10-26': ['重陽節（估算）', 1], '2028-12-25': ['聖誕節（估算）', 1], '2028-12-26': ['聖誕節後第一個周日（估算）', 1]
+};
+/* 第二格：1 = 法定假日（勞工假），0 = 只係公眾假期。2028 年起耶穌受難節都係法定假日。 */
+function holidayOf(day) { return HOLIDAYS[isoOf(day)] || null; }
+
+/* 農曆新年同節日旺淡季：按年份嘅真實日期，唔用 day%364 */
+var CNY_DAY = { 2027: '2027-02-06', 2028: '2028-01-26' };
+function daysBetweenIso(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS); }
+
+/* 時段 */
+var SLOTS = [
+  { id: 'bf', name: '早餐', from: 7, to: 11, dwell: 20, kMin: 0.9, bMin: 1.0 },
+  { id: 'lu', name: '午市', from: 11.5, to: 14.5, dwell: 25, kMin: 1.4, bMin: 1.0 },
+  { id: 'tea', name: '下午茶', from: 14.5, to: 17.5, dwell: 35, kMin: 1.0, bMin: 1.1 },
+  { id: 'din', name: '晚市', from: 17.5, to: 21.5, dwell: 45, kMin: 2.0, bMin: 0.8 }
+];
+/* kMin：每位客廚房分鐘（示範估算）；bMin：每位客水吧分鐘 */
+
+/* 客群（示範估算） */
+var SEGS = [
+  { id: 'eld', name: '街坊長者', qr: 0.15, elast: 1.4, pat: 1.3, spend: 0.9, visits: 4.0, we: 1.0, mix: { bf: 0.55, lu: 0.15, tea: 0.30, din: 0.0 } },
+  { id: 'off', name: '上班族', qr: 0.75, elast: 0.7, pat: 1.0, spend: 1.05, visits: 3.0, we: 0.3, mix: { bf: 0.2, lu: 0.7, tea: 0.05, din: 0.05 } },
+  { id: 'stu', name: '學生', qr: 0.85, elast: 1.5, pat: 1.1, spend: 0.85, visits: 2.0, we: 0.8, mix: { bf: 0.05, lu: 0.45, tea: 0.45, din: 0.05 } },
+  { id: 'wrk', name: '工人', qr: 0.4, elast: 0.9, pat: 1.05, spend: 1.15, visits: 4.0, we: 0.6, mix: { bf: 0.5, lu: 0.45, tea: 0.05, din: 0.0 } },
+  { id: 'fam', name: '家庭', qr: 0.5, elast: 0.8, pat: 1.15, spend: 1.1, visits: 1.0, we: 2.0, mix: { bf: 0.05, lu: 0.1, tea: 0.1, din: 0.75 } },
+  /* 遊客／打卡客：冇熟客（visits 0），靠網上推介嚟；肯排隊、叫招牌嘢；對價錢唔敏感 */
+  { id: 'tour', name: '遊客', qr: 0.8, elast: 0.5, pat: 1.25, spend: 1.3, visits: 0, we: 1.6, mix: { bf: 0.1, lu: 0.4, tea: 0.4, din: 0.1 } }
+];
+
+/* 崗位（人） */
+var ROLES = {
+  owner: { name: '老闆' }, cook: { name: '廚師' }, bar: { name: '水吧' }, floor: { name: '樓面' },
+  cashier: { name: '收銀' }, captain: { name: '部長' }, dish: { name: '洗碗' }, pt: { name: '兼職' }
+};
+
+var MIN_WAGE = 43.1;      /* 2026-05-01 起 */
+var MPF_RATE = 0.05, MPF_CAP = 1500;
+var PLAT_FEE = 0.28;      /* 平台送餐抽佣（報道 27–30%，取中） */
+var PACK_COST = 3;        /* 每張外賣紙盒紙袋（示範估算） */
+
+/* ==== p_depts ==== */
+/* p_depts.js — AI 崗位（三組，17 個）。費用同效果全部係示範估算。
+   levels[i] = L(i+1)：{title, tools, flow, guard, steps, setup, fee, weeks}
+   fee = 每月月費（基本），部分崗位按用量加（見 aiFeeOf）。 */
+var DEPTS = [
+  /* ── 節省時間 ── */
+  { id: 'ord', seal: '落', name: '落單', kind: 'time', who: '樓面',
+    desc: '客人落單、改單、備註（少甜、走冰、茶走）。', effect: '樓面每位客落單時間；落錯單；長者體驗',
+    levels: [
+      { title: '平板落單＋印單', ai: 0, tools: 'POS 平板（例如 Eats365、iChef）', flow: '樓面撳平板 → 廚房同水吧自動出單 → 收銀對數', guard: '樓面口頭覆單', steps: '入餐牌 → 設廚房／水吧打印機 → 樓面練一日', setup: 8000, fee: 600, weeks: 1 },
+      { title: 'QR／WhatsApp 落單，AI 解術語同備註', ai: 1, tools: 'QR 落單系統（例如 DimOrder、Eats365 QR）＋大型語言模型解備註', flow: '客掃碼或 WhatsApp → AI 將「少甜走冰」轉成標準選項 → 出單 → 長者照人手', guard: '有奇怪備註（例如「同上次一樣」）轉人覆', steps: '每枱 QR 牌 → 餐牌加圖 → 設「長者可以照舊叫人落單」', setup: 5000, fee: 1200, weeks: 2 },
+      { title: '語音落單＋記熟客「老樣」', ai: 1, tools: '語音辨識＋大型語言模型（例如 Whisper、Google 語音 API）', flow: '長者講 → AI 寫單同讀返出嚟 → 樓面確認 → 出單；熟客「老樣」自動帶出', guard: 'AI 讀返張單畀客聽，樓面撳確認先出', steps: '樓面配耳機咪 → 錄熟客老樣 → 試行一星期', setup: 12000, fee: 2800, weeks: 3 }
+    ] },
+  { id: 'kds', seal: '廚', name: '出單排序', kind: 'time', who: '廚房',
+    desc: '廚房同水吧出單次序、併單。', effect: '廚房效率；出餐等候',
+    levels: [
+      { title: '廚房顯示屏', ai: 0, tools: '廚房顯示屏（KDS）', flow: '單入屏 → 師傅撳完成', guard: '師傅自己排', steps: '裝屏 → 連 POS', setup: 6000, fee: 400, weeks: 1 },
+      { title: 'AI 按爐頭排次序、併同款單', ai: 1, tools: 'KDS＋排程模型', flow: '單入 → AI 按爐頭同出餐時間排 → 同款併炒', guard: '師傅可以拖次序', steps: '入每款菜嘅工序時間 → 試兩星期', setup: 3000, fee: 900, weeks: 2 },
+      { title: 'AI 預估出餐時間同預先備料', ai: 1, tools: 'KDS＋預測模型', flow: '按過去人流預先備料 → 落單即講幾耐有得食', guard: '備料量由師傅批', steps: '連人流數據 → 設備料提示', setup: 6000, fee: 1800, weeks: 3 }
+    ] },
+  { id: 'rota', seal: '排', name: '排更', kind: 'time', who: '老闆',
+    desc: '排更、休息日、法定假日補假、加班。', effect: '老闆排更時間；繁忙時段人手',
+    levels: [
+      { title: '排更表', ai: 0, tools: '試算表範本', flow: '老闆填表 → 貼喺後巷門', guard: '老闆', steps: '入員工返工日', setup: 0, fee: 150, weeks: 1 },
+      { title: 'AI 按人流同法例排更', ai: 1, tools: '排更軟件＋AI 建議', flow: 'AI 按上星期人流排 → 檢查休息日同補假 → 老闆批', guard: '老闆批先出', steps: '入勞工假 → 入每人限制', setup: 2000, fee: 500, weeks: 1 },
+      { title: 'AI 自動調更＋辭職預警', ai: 1, tools: '排更軟件＋AI', flow: '有人請病假 → AI 搵人頂 → 加班過多預警', guard: '加班同調更要老闆批', steps: '連打卡 → 設預警', setup: 3000, fee: 1200, weeks: 2 }
+    ] },
+  { id: 'stock', seal: '貨', name: '入貨盤點', kind: 'time', who: '老闆',
+    desc: '每日入貨、盤點、雪櫃同乾貨倉。', effect: '老闆入貨時間；缺貨',
+    levels: [
+      { title: '存貨表', ai: 0, tools: '試算表', flow: '收工點貨 → 打電話落單', guard: '老闆', steps: '列晒貨品同安全存量', setup: 0, fee: 200, weeks: 1 },
+      { title: 'AI 預測用量出入貨單', ai: 1, tools: '庫存軟件＋預測模型', flow: '按天氣、日子、假期預測 → 出入貨單 → 老闆改 → 發供應商', guard: '老闆批單', steps: '入三個月用量 → 設供應商', setup: 3000, fee: 800, weeks: 2 },
+      { title: 'AI 直接 WhatsApp 供應商落單', ai: 1, tools: '庫存軟件＋WhatsApp 商業 API', flow: 'AI 落單 → 供應商回覆 → AI 對收貨', guard: '大單（超過平時 1.5 倍）要老闆批', steps: '供應商同意用 WhatsApp 格式', setup: 4000, fee: 1800, weeks: 3 }
+    ] },
+  { id: 'acct', seal: '數', name: '帳目日結', kind: 'time', who: '老闆',
+    desc: '日結、對平台結算、八達通同現金。', effect: '老闆帳目時間；漏數',
+    levels: [
+      { title: '收銀機日結', ai: 0, tools: 'POS 日結報表', flow: '收工印報表 → 入簿', guard: '老闆', steps: '設付款方式', setup: 0, fee: 300, weeks: 1 },
+      { title: 'AI 對數', ai: 1, tools: '雲端會計（例如 Xero）＋AI 對帳', flow: 'AI 對平台結算、八達通、現金 → 標異常', guard: '異常老闆睇', steps: '連銀行同平台報表', setup: 2000, fee: 700, weeks: 2 },
+      { title: 'AI 每週帳單＋強積金同稅提醒', ai: 1, tools: '雲端會計＋AI', flow: '每週出帳單 → 月尾出強積金 → 年尾交會計師', guard: '會計師年結', steps: '設員工資料', setup: 3000, fee: 1500, weeks: 2 }
+    ] },
+  { id: 'hyg', seal: '衛', name: '衛生紀錄', kind: 'time', who: '部長',
+    desc: '雪櫃溫度、清潔紀錄、巡查文件。', effect: '紀錄時間；扣分風險；雪櫃壞咗早知',
+    levels: [
+      { title: '紙本紀錄表', ai: 0, tools: '紀錄表', flow: '每日寫溫度同清潔', guard: '部長', steps: '貼表', setup: 300, fee: 0, weeks: 1 },
+      { title: '溫度感應器＋AI 提醒', ai: 1, tools: 'IoT 溫度感應器＋提醒', flow: '溫度超標即時通知 → 清潔未做提醒', guard: '清潔一定要人做', steps: '每個雪櫃裝感應器', setup: 4000, fee: 350, weeks: 1 },
+      { title: 'AI 預備巡查文件、異常即報', ai: 1, tools: '感應器＋AI 文件', flow: 'AI 整理紀錄 → 巡查前一鍵出文件', guard: '部長每週覆核', steps: '設清潔清單', setup: 2000, fee: 900, weeks: 2 }
+    ] },
+  { id: 'msg', seal: '覆', name: '電話同訊息', kind: 'time', who: '收銀',
+    desc: '覆電話、WhatsApp、訂位、外賣查詢、負評。', effect: '收銀被打斷時間；回覆等候',
+    levels: [
+      { title: '自動回覆', ai: 0, tools: 'WhatsApp Business 自動回覆', flow: '營業時間、餐牌自動覆', guard: '收銀', steps: '設快速回覆', setup: 0, fee: 100, weeks: 1 },
+      { title: 'AI 覆訊息同負評草稿', ai: 1, tools: 'WhatsApp Business API＋大型語言模型', flow: 'AI 覆查詢 → 負評出草稿 → 人批', guard: '負評同投訴要人批', steps: '入常見問題', setup: 2000, fee: 600, weeks: 2 },
+      { title: 'AI 語音覆電話', ai: 1, tools: '語音 AI 電話', flow: 'AI 接電話 → 記外賣單或訂位 → 讀返確認', guard: '聽唔明轉人', steps: '設轉駁', setup: 5000, fee: 2200, weeks: 3 }
+    ] },
+  /* ── 增加收入 ── */
+  { id: 'own', seal: '外', name: '自家外賣', kind: 'earn', who: '收銀',
+    desc: '自家 WhatsApp／電話外賣，避開平台抽佣。', effect: '自家外賣單；平台佣金',
+    levels: [
+      { title: 'WhatsApp 餐牌＋人手接單', ai: 0, tools: 'WhatsApp Business 目錄', flow: '客睇目錄 → 傳訊息 → 收銀抄單', guard: '收銀', steps: '影餐牌相 → 門口貼 QR', setup: 1000, fee: 0, weeks: 1 },
+      { title: 'AI 接 WhatsApp 外賣單', ai: 1, tools: 'WhatsApp API＋大型語言模型＋網上付款', flow: 'AI 收單 → 計錢 → 出付款連結 → 入廚房', guard: '冇付款嘅單人手覆', steps: '連 POS → 設自取時間', setup: 3000, fee: 900, weeks: 2 },
+      { title: 'AI 語音外賣＋熟客一鍵翻單', ai: 1, tools: '語音 AI＋會員', flow: '熟客打嚟講「老樣」→ AI 落單', guard: 'AI 讀返確認', steps: '連會員', setup: 4000, fee: 2000, weeks: 3 }
+    ] },
+  { id: 'crm', seal: '會', name: '熟客會員', kind: 'earn', who: '老闆',
+    desc: '熟客紀錄、早察覺流失、生日優惠。', effect: '熟客留存；新客變熟客',
+    levels: [
+      { title: '印仔卡', ai: 0, tools: '紙印仔卡', flow: '每餐一個印', guard: '收銀', steps: '印卡', setup: 500, fee: 100, weeks: 1 },
+      { title: 'AI 會員＋流失燈號', ai: 1, tools: '會員系統＋AI 分析', flow: '記到店紀錄 → 熟客少咗嚟亮黃燈 → 老闆決定點做', guard: '優惠由老闆揀', steps: '登記熟客（要同意）', setup: 2000, fee: 700, weeks: 2 },
+      { title: 'AI 即時預警＋自動送優惠', ai: 1, tools: '會員系統＋AI', flow: '紅燈即時通知 → 可設自動送優惠', guard: '優惠上限', steps: '設預算', setup: 3000, fee: 1600, weeks: 3 }
+    ] },
+  { id: 'soc', seal: '影', name: '社交媒體', kind: 'earn', who: '老闆',
+    desc: '每日餐牌圖、短片。', effect: '上班族同學生新客',
+    levels: [
+      { title: '範本出圖', ai: 0, tools: '設計範本（例如 Canva）', flow: '老闆影相 → 套範本 → 出帖', guard: '老闆', steps: '開專頁', setup: 0, fee: 150, weeks: 1 },
+      { title: 'AI 出每日餐牌圖同文案', ai: 1, tools: '圖像生成＋大型語言模型', flow: '入今日餐 → AI 出圖同文 → 老闆批 → 出帖', guard: '價錢要人覆（出錯要照價賣）', steps: '入品牌色同字款', setup: 1000, fee: 500, weeks: 2 },
+      { title: 'AI 剪短片＋按反應調內容', ai: 1, tools: '影片生成同剪輯 AI', flow: '每週短片 → 睇反應 → 調題材', guard: '老闆批', steps: '影素材', setup: 2000, fee: 1200, weeks: 3 }
+    ] },
+  { id: 'svc', seal: '服', name: '服務升級', kind: 'earn', who: '樓面',
+    desc: '令唔同客群食得舒服啲、叫多啲：雙語餐牌同術語圖解、取號叫位、推介加配。', effect: '遊客消費；等位走客；每位消費',
+    levels: [
+      { title: '雙語餐牌＋茶記術語圖解', ai: 1, tools: 'AI 翻譯＋圖像生成（例如 DeepL、Canva）', flow: 'AI 將餐牌譯做普通話同英文 → 「走冰」「鴛鴦」「飛沙走奶」配圖解 → 老闆同師傅校 → 印牌同放上 QR 餐牌', guard: '價錢同致敏食材一定要人覆', steps: '影晒餐牌 → 揀十個最多人問嘅術語 → 印牌', setup: 2000, fee: 300, weeks: 1 },
+      { title: '加：取號＋WhatsApp 叫位', ai: 1, tools: 'WhatsApp 取號系統＋AI 回覆（例如 WhatsApp Business API）', flow: '客喺門口掃碼取號 → 去附近行吓 → 快到位 WhatsApp 通知 → 部長帶位', guard: '長者可以照舊同部長講，部長幫佢取號', steps: '門口貼取號 QR → 設叫位訊息 → 部長試一星期', setup: 3000, fee: 800, weeks: 2 },
+      { title: '加：AI 推介加配＋熟客口味提示', ai: 1, tools: 'POS＋推介模型', flow: '落單時提示「加蛋 +$6」「凍飲 +$3」；樓面平板見到熟客口味（少甜、走蔥）', guard: '每張單最多推一次；長者同唔想被推銷嘅客唔推', steps: '設加配價 → 設唔推名單 → 樓面試兩星期', setup: 4000, fee: 1500, weeks: 3 }
+    ] },
+  { id: 'price', seal: '價', name: '時段定價', kind: 'earn', who: '老闆',
+    desc: '下午茶、晚市淡時優惠、落雨外賣優惠。', effect: '淡時客量；平均消費',
+    levels: [
+      { title: '固定下午茶餐', ai: 0, tools: '餐牌', flow: '固定時段優惠', guard: '老闆', steps: '印餐牌', setup: 500, fee: 0, weeks: 1 },
+      { title: 'AI 建議淡時優惠', ai: 1, tools: 'POS 數據＋AI', flow: 'AI 搵淡時 → 建議優惠 → 老闆揀', guard: '老闆批', steps: '連 POS', setup: 1000, fee: 400, weeks: 2 },
+      { title: 'AI 按天氣同人流即時調優惠', ai: 1, tools: 'POS＋天氣數據＋AI', flow: '落雨 → 外賣優惠；淡 → 推下午茶', guard: '設最低價', steps: '設底價', setup: 2000, fee: 1000, weeks: 2 }
+    ] },
+  { id: 'corp', seal: '到', name: '寫字樓到會', kind: 'earn', who: '老闆',
+    desc: '附近寫字樓團體早餐、會議茶點。', effect: '新收入線（佔早餐廚房同人手）',
+    levels: [
+      { title: '印傳單＋電話接單', ai: 0, tools: '傳單', flow: '派傳單 → 電話接', guard: '老闆', steps: '設到會餐牌', setup: 1500, fee: 0, weeks: 1 },
+      { title: 'AI 報價同確認單', ai: 1, tools: '網上表格＋AI 報價', flow: '公司填表 → AI 報價 → 確認 → 排早餐產能', guard: '大單老闆覆', steps: '設最少份數', setup: 2000, fee: 500, weeks: 2 },
+      { title: 'AI 搵客＋定期訂單', ai: 1, tools: 'AI 拓客＋自動續單', flow: 'AI 搵附近公司 → 發提案 → 轉定期', guard: '老闆批提案', steps: '設送貨範圍', setup: 3000, fee: 1200, weeks: 3 }
+    ] },
+  /* ── 慳成本 ── */
+  { id: 'waste', seal: '損', name: '損耗追蹤', kind: 'cut', who: '廚房',
+    desc: '叉燒、湯底、多士預製量；倒嘢紀錄。', effect: '食材損耗',
+    levels: [
+      { title: '倒嘢紀錄簿', ai: 0, tools: '紀錄簿', flow: '收工記倒咗乜', guard: '師傅', steps: '放磅', setup: 300, fee: 100, weeks: 1 },
+      { title: 'AI 預製量建議', ai: 1, tools: 'AI 預測', flow: '按明日預測出預製量', guard: '師傅可以改', steps: '連入貨數據', setup: 1000, fee: 500, weeks: 2 },
+      { title: 'AI 磅＋即時調預製', ai: 1, tools: '智能磅＋AI', flow: '倒嘢即磅 → 調明日', guard: '師傅', steps: '裝磅', setup: 3000, fee: 1100, weeks: 2 }
+    ] },
+  { id: 'buy', seal: '格', name: '入貨格價', kind: 'cut', who: '老闆',
+    desc: '比較批發商同街市價錢。', effect: '食材入貨價',
+    levels: [
+      { title: '每月問價', ai: 0, tools: '電話', flow: '老闆問兩三間', guard: '老闆', steps: '列供應商', setup: 0, fee: 0, weeks: 1 },
+      { title: 'AI 每週格價', ai: 1, tools: 'AI 整理報價', flow: '收報價 → AI 比較 → 建議', guard: '轉供應商要試貨', steps: '入貨品規格', setup: 500, fee: 300, weeks: 1 },
+      { title: 'AI 自動揀最平合格貨', ai: 1, tools: 'AI 採購', flow: '按規格同品質紀錄揀', guard: '新供應商要試貨', steps: '設品質紀錄', setup: 1000, fee: 800, weeks: 2 }
+    ] },
+  { id: 'power', seal: '電', name: '水電煤', kind: 'cut', who: '部長',
+    desc: '爐頭、雪櫃、冷氣按時段開關。', effect: '水電煤',
+    levels: [
+      { title: '智能插座', ai: 0, tools: '智能插座', flow: '定時開關', guard: '雪櫃唔可以關', steps: '裝插座', setup: 3000, fee: 50, weeks: 1 },
+      { title: 'AI 按人流開冷氣同爐頭', ai: 1, tools: '能源管理＋AI', flow: '淡時減爐頭、調冷氣', guard: '部長', steps: '裝電錶', setup: 2000, fee: 300, weeks: 2 },
+      { title: 'AI 預測＋避高峰', ai: 1, tools: '能源管理＋AI', flow: '預熱避開高峰', guard: '部長', steps: '設排程', setup: 5000, fee: 700, weeks: 2 }
+    ] },
+  { id: 'train', seal: '訓', name: '新人培訓', kind: 'cut', who: '部長',
+    desc: '水吧同樓面 SOP、術語練習。', effect: '新人上手週數；新人落錯單',
+    levels: [
+      { title: 'SOP 短片', ai: 0, tools: '手機短片', flow: '師傅影示範', guard: '師傅', steps: '影十條片', setup: 2000, fee: 100, weeks: 1 },
+      { title: 'AI 問答助手', ai: 1, tools: '大型語言模型＋SOP', flow: '新人問 → AI 答 → 唔識轉師傅', guard: '師傅抽查', steps: '入 SOP', setup: 1000, fee: 400, weeks: 2 },
+      { title: 'AI 術語練習＋考核', ai: 1, tools: 'AI 練習', flow: '新人每日練術語 → 考核', guard: '師傅', steps: '入術語表', setup: 1500, fee: 900, weeks: 2 }
+    ] }
+];
+var DEPT = {}; DEPTS.forEach(function (d) { DEPT[d.id] = d; });
+var KIND_NAME = { time: '節省時間', earn: '增加收入', cut: '慳成本' };
+
+/* 由 L0 直接跳到目標級：建置費＝中間幾級加埋；週數＝目標級週數＋每跳一級多一週 */
+function deployCost(id, from, to) {
+  var d = DEPT[id], c = 0;
+  for (var i = from; i < to; i++) c += d.levels[i].setup;
+  return c;
+}
+function deployWeeks(id, from, to) {
+  if (to <= from) return 0;
+  return DEPT[id].levels[to - 1].weeks + Math.max(0, to - from - 1);
+}
+
+/* ==== p_open ==== */
+/* p_open.js — 四個開局。數字係示範估算（計法見 docs/GAME_DATA.md）。
+   員工：wage＝月薪；hourly＝時薪；from/to＝更（小時）；days＝每週返幾日；skill＝熟練度（1＝標準）。
+   trait：特質（新人入職幾週先知）。 */
+var OPENINGS = [
+  {
+    id: 'A', name: '一人冰室', shopName: '陳記冰室', place: '大角咀唐樓地舖 400 呎', diff: '中', color: '#d9822b',
+    story: '陳生做咗廿年茶記水吧，四十五歲自己出嚟開舖。街坊鍾意佢沖嘅奶茶，但成間舖得佢一個，午市先有個兼職幫手。佢每日開舖做到收舖，收工仲要做數、朝早去街市，每週做足 80 幾個鐘。',
+    cash: 300000, rent: 24000, utilBase: 8000, misc: 4500, seats: 22, seatEff: 0.72,
+    open: { from: 7, to: 18, days: [1, 1, 1, 1, 1, 1, 0] },
+    price: { bf: 38, lu: 52, tea: 36, din: 68 },
+    regs: { eld: 70, off: 30, stu: 11, wrk: 46, fam: 2, tour: 0 },
+    walk: { eld: 8, off: 11, stu: 4, wrk: 6, fam: 1, tour: 0 }, tourPull: 0.35, /* 大角咀近旺角太子，有少少遊客 */
+    take: { plat: 0, own: 9 }, platOn: false,
+    staff: [
+      { name: '陳生', role: 'owner', wage: 15000, from: 6.5, to: 18.5, days: 6, skill: 1.1, trait: ['奶茶好', '硬頸'] },
+      { name: '阿欣', role: 'pt', hourly: 65, from: 11, to: 15, days: 6, skill: 0.85, trait: ['手快', '讀緊夜校'] }
+    ],
+    rel: [['陳生', '阿欣', 'friend', '陳生睇住阿欣長大，阿欣讀夜校佢遷就返工時間']],
+    goal: { text: '12 個月內，老闆每週返工減到 66 個鐘以下（每日少做大約 3 個鐘），而且連續 3 個月唔蝕錢', weeks: 52, type: 'A' }
+  },
+  {
+    id: 'B', name: '街坊茶記', shopName: '好時光茶餐廳', place: '屋邨商場舖 900 呎', diff: '中', color: '#2f7fb8',
+    story: '劉生十年前接手屋邨商場呢間茶記，熟客多係邨內長者同附近地盤師傅。最近聽講商場另一邊會開兩餸飯，佢擔心午市同晚市會被搶客。',
+    cash: 600000, rent: 72000, utilBase: 32000, misc: 22000, seats: 60, seatEff: 0.72,
+    open: { from: 7, to: 21.5, days: [1, 1, 1, 1, 1, 1, 1] },
+    price: { bf: 40, lu: 58, tea: 38, din: 68 },
+    regs: { eld: 145, off: 150, stu: 85, wrk: 85, fam: 90, tour: 0 },
+    walk: { eld: 27, off: 58, stu: 20, wrk: 20, fam: 27, tour: 0 }, tourPull: 0.1, /* 屋邨商場，遊客極少 */
+    take: { plat: 34, own: 9 }, platOn: true,
+    twoDishWeek: 10,
+    staff: [
+      { name: '劉生', role: 'owner', wage: 15000, from: 9, to: 18, days: 6, skill: 1.0, trait: ['識做數', '怕煩'] },
+      { name: '強哥', role: 'cook', wage: 22000, from: 6.5, to: 15.5, days: 6, skill: 1.05, trait: ['鑊氣好', '脾氣差'] },
+      { name: 'Ben', role: 'cook', wage: 22000, from: 12.5, to: 21.5, days: 6, skill: 1.0, trait: ['穩陣', '想轉行'] },
+      { name: '阿芬', role: 'cook', wage: 17000, from: 9, to: 18, days: 6, skill: 0.85, trait: ['勤力', '慢手'] },
+      { name: '華姐', role: 'bar', wage: 19000, from: 6.5, to: 15.5, days: 6, skill: 1.0, trait: ['熟客緣', '腰痛'] },
+      { name: '阿珍', role: 'captain', wage: 19500, from: 10, to: 19, days: 6, skill: 1.0, trait: ['醒目', '識排位'] },
+      { name: '阿美', role: 'floor', wage: 17000, from: 6.5, to: 15.5, days: 6, skill: 0.95, trait: ['口甜', '易遲到'] },
+      { name: '阿基', role: 'floor', wage: 17000, from: 12.5, to: 21.5, days: 6, skill: 0.9, trait: ['手快', '怕 AI'] },
+      { name: 'May', role: 'cashier', wage: 16500, from: 7, to: 16, days: 6, skill: 1.0, trait: ['細心', '識 WhatsApp'] },
+      { name: '黃姐', role: 'dish', wage: 15000, from: 10, to: 19, days: 6, skill: 1.0, trait: ['做足本份', '想退休'] },
+      { name: '阿 Ken', role: 'pt', hourly: 65, from: 16, to: 21.5, days: 6, skill: 0.85, trait: ['大學生', '識拍片'] }
+    ],
+    rel: [['強哥', '阿芬', 'feud', '強哥嫌阿芬慢手，成日喺廚房鬧佢'], ['華姐', '黃姐', 'friend', '做咗十年同事，放工一齊飲茶'], ['阿珍', '阿基', 'mentor', '阿珍帶阿基入行，教佢排位']],
+    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B' }
+  },
+  {
+    id: 'C', name: '老字號', shopName: '梁記冰室', place: '深水埗唐樓地舖 1,500 呎', diff: '難', color: '#b8442f',
+    story: '梁記 1978 年開舖，第二代梁生接手。祥哥沖咗四十年奶茶，好多街坊係為佢嚟。上年加租之後每月蝕四、五萬，阿仔叫佢執笠，佢唔肯，亦唔想炒舊伙記。',
+    cash: 500000, rent: 95000, utilBase: 48000, misc: 32000, seats: 100, seatEff: 0.7,
+    open: { from: 6.5, to: 22, days: [1, 1, 1, 1, 1, 1, 1] },
+    price: { bf: 42, lu: 60, tea: 40, din: 72 },
+    regs: { eld: 250, off: 165, stu: 95, wrk: 150, fam: 105, tour: 0 },
+    walk: { eld: 34, off: 64, stu: 22, wrk: 27, fam: 30, tour: 3 }, tourPull: 1, /* 深水埗老字號：小紅書常見打卡點 */
+    take: { plat: 32, own: 8 }, platOn: true,
+    twoDishWeek: 18,
+    staff: [
+      { name: '梁生', role: 'owner', wage: 15000, from: 9, to: 18, days: 6, skill: 0.9, trait: ['念舊', '唔識電腦'] },
+      { name: '祥哥', role: 'bar', wage: 30000, from: 6, to: 15, days: 6, skill: 1.35, trait: ['老師傅', '硬頸'], master: true },
+      { name: '阿 Lok', role: 'bar', wage: 19500, from: 13, to: 22, days: 6, skill: 0.95, trait: ['想學嘢', '易嬲'] },
+      { name: '勝哥', role: 'cook', wage: 22000, from: 6, to: 15, days: 6, skill: 1.1, trait: ['鑊氣好', '腰痛'] },
+      { name: '阿輝', role: 'cook', wage: 22000, from: 6, to: 15, days: 6, skill: 1.0, trait: ['穩陣', '煙民'] },
+      { name: '阿 Sam', role: 'cook', wage: 22000, from: 13, to: 22, days: 6, skill: 1.0, trait: ['手快', '想轉行'] },
+      { name: '德叔', role: 'cook', wage: 22000, from: 13, to: 22, days: 6, skill: 0.95, trait: ['做足本份', '想退休'] },
+      { name: '阿玲', role: 'cook', wage: 17000, from: 9, to: 18, days: 6, skill: 0.85, trait: ['勤力', '慢手'] },
+      { name: '鳳姐', role: 'captain', wage: 19500, from: 6, to: 15, days: 6, skill: 1.05, trait: ['熟客緣', '惡'] },
+      { name: '阿強', role: 'captain', wage: 19500, from: 13, to: 22, days: 6, skill: 0.95, trait: ['識排位', '易遲到'] },
+      { name: '芳姐', role: 'floor', wage: 17000, from: 6, to: 15, days: 6, skill: 1.0, trait: ['口甜', '腳痛'] },
+      { name: '阿詩', role: 'floor', wage: 17000, from: 6, to: 15, days: 6, skill: 0.95, trait: ['手快', '怕 AI'] },
+      { name: '阿雯', role: 'floor', wage: 17000, from: 9, to: 18, days: 6, skill: 0.9, trait: ['細心', '慢手'] },
+      { name: '阿 Wing', role: 'floor', wage: 17000, from: 13, to: 22, days: 6, skill: 0.9, trait: ['識 WhatsApp', '易遲到'] },
+      { name: 'Joe', role: 'floor', wage: 17000, from: 13, to: 22, days: 6, skill: 0.85, trait: ['大學生', '想轉行'] },
+      { name: '蓮姐', role: 'cashier', wage: 16500, from: 7, to: 16, days: 6, skill: 1.0, trait: ['細心', '唔識電腦'] },
+      { name: '好姐', role: 'dish', wage: 15000, from: 6, to: 15, days: 6, skill: 1.0, trait: ['做足本份', '腰痛'] },
+      { name: '阿伯', role: 'dish', wage: 15000, from: 13, to: 22, days: 6, skill: 0.9, trait: ['慢手', '想退休'] },
+      { name: '阿娟', role: 'dish', wage: 15000, from: 9, to: 18, days: 6, skill: 0.95, trait: ['勤力', '腳痛'] }
+    ],
+    rel: [['祥哥', '阿 Lok', 'mentor', '祥哥教阿 Lok 沖奶茶'], ['勝哥', '阿 Sam', 'feud', '爭爐頭，又爭邊個鑊氣好'], ['鳳姐', '芳姐', 'friend', '一齊做咗廿年樓面'], ['阿強', 'Joe', 'feud', '阿強成日話 Joe 偷懶']],
+    goal: { text: '9 個月內連續兩個月轉虧為盈，唔可以炒祥哥', weeks: 39, type: 'C' }
+  }
+];
+/* D 全 AI 示範：用 B 嘅舖，開局已部署 L2–L3、人手 6 個（見 newShop） */
+OPENINGS.push({
+  id: 'D', name: '全 AI 示範', shopName: '好時光茶餐廳', place: '屋邨商場舖 900 呎', diff: '示範', color: '#5b8c3a',
+  base: 'B', demo: true,
+  story: '同街坊茶記一樣嘅舖，但一開局已經用晒 AI。人手由 10 個減到 8 個：冇咗幫廚同收銀。用嚟睇清楚：AI 可以接手乜、接唔到乜。',
+  aiStart: { ord: 3, kds: 2, rota: 2, stock: 2, acct: 3, hyg: 2, msg: 2, own: 2, crm: 2, soc: 2, price: 2, corp: 1, waste: 2, buy: 2, power: 2, train: 2 },
+  keepStaff: ['劉生', '強哥', 'Ben', '華姐', '阿珍', '阿美', '阿基', '黃姐', '阿 Ken'],
+  goal: { text: '冇限期，示範用', weeks: 0, type: 'D' }
+});
+var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });
+
+/* ==== p_segs ==== */
+/* p_segs.js — 客群反應：宣傳、優惠、社交媒體 AI、服務升級 AI 對唔同客群嘅「消費意欲」。
+   每個客群有：walk（過路客 ×）、freq（熟客嚟嘅次數 ×）、spend（每位消費 ×）、churn（熟客流失 +）、pat（願意等 ×）、add（遊客每日 +人）。
+   全部係示範估算；方向有來源（見 docs/GAME_DATA.md「客群同社交媒體」）。純計算，node 跑得。 */
+
+/* 社交媒體觸及：邊類客會喺網上見到你（IG／Threads 偏後生、Facebook 偏家長、長者多數靠子女轉發或者街坊口碑） */
+var SOC_REACH = { eld: 0.25, off: 1.0, stu: 1.2, wrk: 0.4, fam: 0.7, tour: 0 };
+
+/* 限時宣傳：cost 一次性；weeks 有效週數；ownerH 每週老闆要用幾多個鐘（AI 社交媒體 L2 以上幫手出帖會少好多） */
+var PROMOS = [
+  { id: 'flyer', name: '門口派傳單', cost: 600, weeks: 2, ownerH: 1, post: false,
+    fx: { eld: { walk: 0.05 }, wrk: { walk: 0.04 }, fam: { walk: 0.03 } },
+    pro: '街坊同工人行過見到', con: '後生同遊客唔會睇' },
+  { id: 'fb', name: '屋邨 FB 群組同 WhatsApp 街坊群出帖', cost: 0, weeks: 4, ownerH: 2, post: true,
+    fx: { fam: { walk: 0.06, freq: 0.03 }, eld: { walk: 0.03 }, wrk: { walk: 0.03 } },
+    pro: '家長最常睇；子女會轉畀長者', con: '學生同遊客唔喺呢啲群' },
+  { id: 'ig', name: 'IG／Threads 出帖', cost: 0, weeks: 4, ownerH: 3, post: true,
+    fx: { stu: { walk: 0.07 }, off: { walk: 0.05 }, fam: { walk: 0.02 } },
+    pro: '學生同上班族最多', con: '長者幾乎睇唔到' },
+  { id: 'xhs', name: '小紅書帖（普通話）', cost: 0, weeks: 4, ownerH: 3, post: true,
+    fx: { tour: { add: 15 } },
+    pro: '內地遊客會專程嚟打卡', con: '本地熟客冇乜感覺；多遊客要排隊' },
+  { id: 'kol', name: '飲食 KOL 拍片', cost: 8000, weeks: 8, ownerH: 2, post: false, unlock: 'kol',
+    fx: { stu: { walk: 0.10 }, off: { walk: 0.06 }, fam: { walk: 0.03 }, tour: { add: 20 } },
+    pro: '後生同遊客一齊嚟', con: '一次性 $8,000；人多咗街坊嫌迫' }
+];
+/* 時段優惠（開咗一直生效，可以隨時熄）：只影響指定時段；peak＜1＝將客錯開（繁忙係數低啲）；kMin＜1＝廚房做得快啲 */
+var SLOT_NAME = { bf: '早餐', lu: '午市', tea: '下午茶', din: '晚市' };
+var DEALS = [
+  { id: 'early', slot: 'bf', name: '早鳥早餐（8 點前減 $4）', fx: { eld: { walk: 0.08, freq: 0.05, spend: -0.08 }, wrk: { walk: 0.08, freq: 0.05, spend: -0.08 }, off: { walk: 0.04, spend: -0.08 } }, pro: '早餐多咗街坊同工人', con: '每位少收；早上廚房要早啲準備' },
+  { id: 'eld', slot: 'bf', name: '長者早餐（65 歲以上減 $4）', fx: { eld: { freq: 0.12, spend: -0.07 } }, pro: '長者嚟密咗', con: '只係長者，每位少收' },
+  { id: 'quick', slot: 'lu', name: '午市快餐（$45 碟頭飯，10 分鐘上）', fx: { off: { walk: 0.10, spend: -0.08 }, wrk: { walk: 0.08, spend: -0.08 }, stu: { walk: 0.06, spend: -0.08 } }, kMin: 0.88, pro: '搶返兩餸飯嘅客；廚房做得快啲', con: '每位少收；午市更逼' },
+  { id: 'offpeak', slot: 'lu', name: '避峰優惠（11:30 前、13:45 後 9 折）', fx: { off: { spend: -0.04 }, stu: { spend: -0.04 }, wrk: { spend: -0.04 }, eld: { spend: -0.04 } }, peak: 0.9, pro: '午市客錯開，少啲排隊同走客', con: '午市每位少收約 4%' },
+  { id: 'teaset', slot: 'tea', name: '下午茶套餐（$32 飲品＋多士）', fx: { eld: { walk: 0.12, freq: 0.05, spend: -0.06 }, stu: { walk: 0.12, spend: -0.06 }, off: { walk: 0.06, spend: -0.06 } }, pro: '淡時多咗客，坐滿啲', con: '每位少收；長者坐得耐' },
+  { id: 'stu', slot: 'tea', name: '學生下午茶（憑學生證 $28）', fx: { stu: { walk: 0.2, freq: 0.08, spend: -0.12 } }, pro: '放學多咗學生', con: '每位少收；佔位耐' },
+  { id: 'fam', slot: 'din', name: '家庭晚市四人餐', fx: { fam: { walk: 0.08, freq: 0.1, spend: 0.05 } }, pro: '家庭嚟多啲、叫多啲', con: '晚市廚房要做得切' },
+  { id: 'soup', slot: 'din', name: '晚市送例湯、加 $8 跟小菜', fx: { off: { walk: 0.08, spend: 0.03 }, wrk: { walk: 0.06, spend: 0.03 }, fam: { walk: 0.04, spend: 0.03 } }, pro: '收工一族留低食飯', con: '例湯成本；晚市要多個樓面' }
+];
+var SLOT_ONE = { walk: 1, freq: 1, spend: 1 };
+var PROMO = {}; PROMOS.forEach(function (p) { PROMO[p.id] = p; });
+var DEAL = {}; DEALS.forEach(function (p) { DEAL[p.id] = p; });
+
+/* AI 服務升級（svc）各級對客群嘅效果（index＝級數 0–3，用 fxv 過渡） */
+var SVC_FX = {
+  tourSpend: [0, 0.08, 0.08, 0.12],  /* 雙語餐牌＋術語圖解：遊客叫得明、敢叫多樣 */
+  tourWalk: [0, 0.15, 0.2, 0.25],    /* 好評多咗 */
+  patUp: [1, 1, 1.06, 1.06],         /* 取號＋WhatsApp 叫位：唔使企喺門口等 */
+  upsell: [0, 0, 0, 0.04]            /* 推介加配（加蛋、凍飲）；長者唔推 */
+};
+
+/* 舊存檔或者舊開局冇嘅欄位補返 */
+function ensureShop(s) {
+  SEGS.forEach(function (g) { if (s.regs[g.id] == null) s.regs[g.id] = 0; if (s.regs0[g.id] == null) s.regs0[g.id] = 0; if (s.walk[g.id] == null) s.walk[g.id] = 0; });
+  DEPTS.forEach(function (d) { if (!s.ai[d.id]) s.ai[d.id] = { lv: 0, prev: 0, since: -99 }; if (s.review[d.id] == null) s.review[d.id] = true; });
+  if (!s.promo) s.promo = {};
+  if (!s.deals) s.deals = {};
+  if (s.name === '好時光（全 AI 示範）') s.name = '好時光茶餐廳'; /* v0.9.1：舊存檔 D 舖名改返正常招牌 */
+  if (typeof ensureSpace === 'function') ensureSpace(s);
+  if (s.tourPull == null) { var o = OPENING[s.op], b = o.base ? OPENING[o.base] : o; s.tourPull = o.tourPull != null ? o.tourPull : (b.tourPull || 0); }
+}
+function promoOn(s, id) { return !!(s.promo && s.promo[id] > s.week); }
+
+/* 計每個客群今週嘅修正，同埋原因（畀介面顯示） */
+function segMods(s) {
+  ensureShop(s);
+  var M = {};
+  SEGS.forEach(function (g) { M[g.id] = { walk: 1, freq: 1, spend: 1, churn: 0, pat: 1, add: 0, why: [] }; });
+  M.slot = {}; M.peak = {}; M.kMin = {};
+  SLOTS.forEach(function (sl) { M.slot[sl.id] = {}; M.peak[sl.id] = 1; M.kMin[sl.id] = 1; });
+  function apply(fx, mult, label) {
+    for (var k in fx) {
+      var m = M[k], e = fx[k]; if (!m) continue;
+      if (e.walk) m.walk *= 1 + e.walk * mult;
+      if (e.freq) m.freq *= 1 + e.freq * mult;
+      if (e.spend) m.spend *= 1 + e.spend * mult;
+      if (e.add) m.add += e.add * mult * s.tourPull;
+      if (e.add && s.tourPull <= 0) continue;
+      m.why.push(label);
+    }
+  }
+  var socL = lvOf(s, 'soc'), aiPost = socL >= 2 ? 1.25 : 1; /* AI 每日出帖：同一個宣傳效果好啲 */
+  PROMOS.forEach(function (p) { if (promoOn(s, p.id)) apply(p.fx, p.post ? aiPost : 1, p.name); });
+  DEALS.forEach(function (d) {
+    if (!s.deals[d.id]) return;
+    var T = M.slot[d.slot];
+    for (var k in d.fx) {
+      var e = d.fx[k], o = T[k] || (T[k] = { walk: 1, freq: 1, spend: 1 });
+      if (e.walk) o.walk *= 1 + e.walk; if (e.freq) o.freq *= 1 + e.freq; if (e.spend) o.spend *= 1 + e.spend;
+      if (M[k]) M[k].why.push(SLOT_NAME[d.slot] + '：' + d.name);
+    }
+    if (d.peak) M.peak[d.slot] *= d.peak;
+    if (d.kMin) M.kMin[d.slot] *= d.kMin;
+  });
+  /* 社交媒體 AI：按觸及分 */
+  var soc = fxv(s, 'soc', FX.socWalk);
+  if (soc > 0) SEGS.forEach(function (g) { var r = SOC_REACH[g.id] || 0; if (r > 0) { M[g.id].walk *= 1 + soc * r; M[g.id].why.push('AI 社交媒體'); } });
+  if (socL >= 3 && s.tourPull > 0) { M.tour.add += 6 * s.tourPull; M.tour.why.push('AI 社交媒體（小紅書版）'); }
+  /* 服務升級 AI */
+  var svL = lvOf(s, 'svc');
+  if (svL > 0) {
+    var ts = fxv(s, 'svc', SVC_FX.tourSpend), tw = fxv(s, 'svc', SVC_FX.tourWalk), pu = fxv(s, 'svc', SVC_FX.patUp), up = fxv(s, 'svc', SVC_FX.upsell);
+    M.tour.spend *= 1 + ts; M.tour.walk *= 1 + tw; M.tour.why.push('AI 雙語餐牌');
+    ['off', 'stu'].forEach(function (k) { M[k].spend *= 1 + ts * 0.15; });
+    if (pu > 1) { ['off', 'stu', 'fam', 'tour'].forEach(function (k) { M[k].pat *= pu; M[k].why.push('AI 取號叫位'); }); M.eld.pat *= 1 + (pu - 1) * 0.3; }
+    if (up > 0) {
+      ['off', 'stu', 'wrk', 'tour'].forEach(function (k) { M[k].spend *= 1 + up; M[k].why.push('AI 推介加配'); });
+      M.fam.spend *= 1 + up * 0.5;
+      if (!s.review.svc) { M.eld.churn += 0.002; M.eld.why.push('AI 推銷太多（冇人把關）'); } /* 冇人把關就連長者都推 */
+    }
+  }
+  /* 遊客太多：街坊嫌迫、要等位（用上週遊客比例） */
+  var crowd = s.tourShare || 0;
+  if (crowd > 0.08) {
+    var c = (crowd - 0.08) * (s.crowdFix === 'reserve' ? 0.3 : 1);
+    M.eld.churn += c * 0.03; M.wrk.churn += c * 0.02; M.eld.pat *= 1 - Math.min(0.15, c);
+    M.eld.why.push('遊客多，街坊嫌迫'); M.wrk.why.push('遊客多，街坊嫌迫');
+  }
+  if (s.crowdFix === 'set') { M.tour.spend *= 1.06; M.tour.why.push('遊客套餐'); }
+  if (s.crowdFix === 'reserve') { M.tour.walk *= 0.9; M.eld.why.push('早餐留位畀熟客'); }
+  return M;
+}
+/* 介面用：效果寫成「學生 過路 +7%」 */
+function segFxText(fx, tourPull) {
+  var out = [];
+  SEGS.forEach(function (g) {
+    var e = fx[g.id]; if (!e) return;
+    if (e.walk) out.push({ seg: g.name, txt: '過路 ' + (e.walk > 0 ? '+' : '') + Math.round(e.walk * 100) + '%', up: e.walk > 0 });
+    if (e.freq) out.push({ seg: g.name, txt: '嚟多 ' + (e.freq > 0 ? '+' : '') + Math.round(e.freq * 100) + '%', up: e.freq > 0 });
+    if (e.spend) out.push({ seg: g.name, txt: '每位 ' + (e.spend > 0 ? '+' : '') + Math.round(e.spend * 100) + '%', up: e.spend > 0 });
+    if (e.add) out.push({ seg: g.name, txt: tourPull > 0 ? '每日約 +' + Math.max(1, Math.round(e.add * tourPull)) + ' 位' : '呢區冇乜遊客', up: tourPull > 0 });
+  });
+  return out;
+}
+
+/* ==== p_layout ==== */
+/* p_layout.js — 座位同空間安排（純計算：引擎、介面、3D 共用，唔掂 three.js）
+   舖面 x∈[−w/2, w/2]，門口 z=0，向內 −z；廚房牆喺 z = −d + 2.6；右邊係水吧同收銀。
+   用餐區：x 由 −w/2+0.15 到 w/2−1.75；z 由 −1.0 到 廚房牆前 0.25。
+   全部效果數字（入座率、裝修費、體驗）係示範估算。 */
+var SHOP_DIM = { A: [6.4, 7.6], B: [10.5, 9.6], C: [13, 11.2], D: [10.5, 9.6] };
+
+/* 枱款：每張幾多個位、裝修費（買傢俬＋安裝，示範估算）、適合邊種客 */
+var TABLES = {
+  booth: { name: '卡位', seats: 4, cost: 6500, note: '沿牆。一家人、一班朋友坐得舒服，但兩個人坐就嘥兩個位' },
+  sq: { name: '方枱', seats: 4, cost: 1800, note: '茶記標準，可以搭枱，一個人都坐得' },
+  two: { name: '二人枱', seats: 2, cost: 1100, note: '一至兩個人唔使搭枱；一格一張，位少過方枱' },
+  bar: { name: '窗邊高櫈', seats: 1, cost: 350, note: '對住玻璃，一個人食飯最快；佔咗前排位' }
+};
+var TABLE_ORDER = ['booth', 'sq', 'two', 'bar'];
+
+/* 通道：枱同枱之間嘅距離。逼啲多位，但客坐得唔舒服、樓面行得慢 */
+var AISLES = {
+  wide: { name: '寬鬆', bp: 2.05, gp: 1.95, exp: 3, floor: 0.95, note: '推車、BB 車過到，體驗 +3，樓面快 5%' },
+  std: { name: '標準', bp: 1.85, gp: 1.72, exp: 0, floor: 1, note: '一般茶記' },
+  tight: { name: '逼', bp: 1.7, gp: 1.5, exp: -4, floor: 1.08, note: '多幾張枱；體驗 −4，樓面慢 8%' }
+};
+var AISLE_COST = 3000; /* 改通道要重新擺過全部枱（示範估算） */
+
+/* 一行客幾多人：一個、兩個、三至四個（示範估算；茶記多一個人食） */
+var PARTY = {
+  eld: [0.55, 0.35, 0.10], off: [0.55, 0.30, 0.15], stu: [0.25, 0.40, 0.35],
+  wrk: [0.60, 0.30, 0.10], fam: [0.05, 0.25, 0.70], tour: [0.10, 0.55, 0.35]
+};
+/* 每款枱坐唔同人數嘅入座率（位坐滿幾多；方枱靠搭枱） */
+var FIT = {
+  booth: [0.55, 0.65, 1.0],
+  sq: [0.78, 0.80, 0.95],
+  two: [0.62, 1.0, 0.55],
+  bar: [1.0, 0.85, 0.3]
+};
+
+/* 幾何：有幾多個卡位位、中間格、窗邊位 */
+function layoutGeom(op, aisle, withBooth, withBar) {
+  var dim = SHOP_DIM[op] || SHOP_DIM.B, w = dim[0], d = dim[1], KZ = -d + 2.6, A = AISLES[aisle] || AISLES.std;
+  var x0 = -w / 2 + 0.15, x1 = w / 2 - 1.75, z0 = -1.0, z1 = KZ - 0.25;
+  var g = { w: w, d: d, kz: KZ, x0: x0, x1: x1, z0: z0, z1: z1, booth: [], cells: [], bar: [], aisles: [] };
+  for (var z = z0 - 0.6; z - 1.5 > z1; z -= A.bp) g.booth.push([x0 + 0.6, z - 0.6]);
+  for (var wx = x0 + 2.6; wx < x1 - 0.3; wx += 0.6) g.bar.push([+wx.toFixed(2), -0.95]); /* 門口（x0+0.65 至 x0+1.85）同卡位之間要留通道入舖 */
+  var cx0 = withBooth ? x0 + 2.3 : x0 + 0.95, /* 卡位（收窄到 1.1 米）同中間枱之間留 0.4 米以上通道 */ cz0 = withBar ? z0 - 1.3 : z0 - 0.75;
+  if (withBooth) g.aisles.push(+(x0 + 1.53).toFixed(2));
+  for (var cz = cz0; cz > z1 + 0.7; cz -= A.gp) {
+    for (var cx = cx0; cx < x1 - 0.45; cx += A.gp) {
+      if (Math.abs(cx - 1.5) < 1.3 && cz < KZ + 1.9) continue; /* 廚房門口（x 1.1–1.9）前面唔擺枱，伙記要出得入得 */
+      g.cells.push([+cx.toFixed(2), +cz.toFixed(2)]);
+      var ax = +(cx + A.gp / 2).toFixed(2); if (g.aisles.indexOf(ax) < 0 && ax < x1 + 0.6) g.aisles.push(ax);
+    }
+  }
+  if (!g.aisles.length) g.aisles.push(+(x1 - 0.2).toFixed(2));
+  return g;
+}
+/* 最多擺得幾多（按而家嘅其他選擇） */
+function layoutMax(op, lay) {
+  var g = layoutGeom(op, lay.aisle, lay.booth > 0, lay.bar > 0), cellsUsed = lay.sq + lay.two + (lay.pack ? 1 : 0);
+  return { booth: g.booth.length, bar: g.bar.length, cells: g.cells.length, cellsUsed: cellsUsed, g: g };
+}
+function layoutSeats(lay) { return lay.booth * 4 + lay.sq * 4 + lay.two * 2 + lay.bar; }
+function layoutValid(op, lay) {
+  var m = layoutMax(op, lay);
+  if (lay.booth > m.booth) return '卡位最多 ' + m.booth + ' 張';
+  if (lay.bar > m.bar) return '窗邊最多 ' + m.bar + ' 張高櫈';
+  if (m.cellsUsed > m.cells) return '中間擺唔落：' + m.cellsUsed + ' 格，得 ' + m.cells + ' 格' + (lay.pack ? '（打包位佔一格）' : '');
+  if (layoutSeats(lay) < 4) return '最少要有 4 個位';
+  return '';
+}
+/* 開局預設：先沿牆擺卡位，中間方枱，唔夠先加窗邊高櫈（同舊版 3D 一樣） */
+function defaultLayout(op, seats) {
+  var lay = { booth: 0, sq: 0, two: 0, bar: 0, pack: 0, aisle: 'std' };
+  var g = layoutGeom(op, 'std', true, false), left = seats;
+  lay.booth = Math.min(g.booth.length, Math.floor(left / 4)); left -= lay.booth * 4;
+  lay.sq = Math.min(g.cells.length, Math.floor(left / 4)); left -= lay.sq * 4;
+  if (left > 0) {
+    var g2 = layoutGeom(op, 'std', true, true);
+    lay.sq = Math.min(lay.sq, g2.cells.length);
+    left = seats - lay.booth * 4 - lay.sq * 4;
+    lay.bar = Math.min(g2.bar.length, Math.max(0, left));
+  }
+  return lay;
+}
+/* 入座率：按客群人數分佈同枱款配合度（相對開局預設） */
+function layoutFit(lay, mix) {
+  var seats = layoutSeats(lay); if (!seats) return 0;
+  var tot = 0, ms = 0; for (var k in mix) ms += mix[k] || 0; if (!ms) return 0.8;
+  var fitSeg = {};
+  for (var sg in PARTY) {
+    var p = PARTY[sg];
+    TABLE_ORDER.forEach(function (t) { var f = FIT[t]; fitSeg[t] = (fitSeg[t] || 0) + (mix[sg] || 0) / ms * (p[0] * f[0] + p[1] * f[1] + p[2] * f[2]); });
+  }
+  TABLE_ORDER.forEach(function (t) { tot += (lay[t] || 0) * TABLES[t].seats * fitSeg[t]; });
+  return tot / seats;
+}
+function layoutMix(s) { var m = {}; for (var k in PARTY) m[k] = (s.regs[k] || 0) + (s.walk[k] || 0) * 3; return m; }
+/* 引擎用：今週入座效率（開局預設 = 開局 seatEff） */
+function layoutEff(s) {
+  var sh = s.shop; if (!sh.layout) return sh.seatEff;
+  var f = layoutFit(sh.layout, layoutMix(s)), f0 = sh.fit0 || f;
+  return clamp(sh.seatEff * f / f0, 0.45, 0.92);
+}
+/* 舒適度：卡位多啲客坐得舒服；通道影響體驗 */
+function layoutExp(s) {
+  var lay = s.shop.layout; if (!lay) return 0;
+  var seats = layoutSeats(lay) || 1, a = AISLES[lay.aisle] || AISLES.std;
+  var base = s.shop.boothShare0 != null ? s.shop.boothShare0 : 0;
+  return a.exp + (lay.booth * 4 / seats - base) * 6;
+}
+function layoutCost(from, to) {
+  var c = 0;
+  TABLE_ORDER.forEach(function (t) { var add = (to[t] || 0) - (from[t] || 0); if (add > 0) c += add * TABLES[t].cost; });
+  if (from.aisle !== to.aisle) c += AISLE_COST;
+  if (to.pack && !from.pack) c += PACK.cost;
+  return c;
+}
+function ensureLayout(s) {
+  var sh = s.shop; if (sh.layout) return;
+  sh.layout = defaultLayout(s.op, sh.seats);
+  sh.seats = layoutSeats(sh.layout);
+  var o = OPENING[s.op], b = o.base ? OPENING[o.base] : o;
+  sh.fit0 = layoutFit(sh.layout, (function () { var m = {}; for (var k in PARTY) m[k] = (b.regs[k] || 0) + (b.walk[k] || 0) * 3; return m; })());
+  sh.boothShare0 = sh.layout.booth * 4 / Math.max(1, sh.seats);
+}
+
+/* ══ 廚房同設備（v0.10：空間面板） ══
+   廚房：後牆一排（爐頭只可以擺後牆，要抽煙）、前排靠廚房牆（出餐窗左右兩段）。闊度決定擺得幾多件。
+   效果全部相對開局預設（預設 = 1 倍），數字係示範估算。 */
+var KIT = {
+  stove: { name: '爐頭', w: 1.1, cost: 9000, power: 600, rows: ['back'], note: '多一個爐，繁忙時可以多一個師傅同時炒；爐少過師傅就要等' },
+  prep: { name: '備菜枱', w: 1.4, cost: 2800, power: 0, rows: ['back', 'front'], note: '砧板、打荷位：切配快啲，師傅唔使停手' },
+  wash: { name: '洗碗盆', w: 1.3, cost: 4500, power: 0, rows: ['front', 'back'], note: '多一個盆，繁忙時兩個人一齊洗' },
+  fridge: { name: '雪櫃', w: 1.0, cost: 8500, power: 450, rows: ['back', 'front'], note: '雪得落多啲，損耗少啲；太少要日日補貨' },
+  roast: { name: '燒味架', w: 1.2, cost: 6000, power: 700, rows: ['back', 'front'], note: '掛燒味、斬料：菜牌多兩款燒味飯，上班族同工人鍾意；燒味向燒味工場入貨，食材成本高啲' }
+};
+var KIT_ORDER = ['stove', 'prep', 'wash', 'fridge', 'roast'];
+/* 廚房牆：實牆／透明玻璃／半開放式。客睇到廚房會多啲信心，但睇到唔乾淨就反效果 */
+var KVIEW = {
+  wall: { name: '實牆', cost: 12000, trust: 0, see: 0.1, exp: 0, note: '睇唔到廚房（開局預設）' },
+  glass: { name: '透明玻璃', cost: 26000, trust: 12, see: 0.5, exp: 0.5, note: '客睇到師傅炒；廚房要保持乾淨' },
+  open: { name: '半開放式', cost: 48000, trust: 20, see: 0.8, exp: 1, note: '矮牆加出餐枱，最有信心；冇強力抽油煙機會有油煙味（體驗 −3）' }
+};
+/* 設備升級：一次過買；電費每月 */
+var EQUIP = {
+  kac: { name: '廚房冷氣', area: '廚房', cost: 18000, power: 1500, note: '廚房唔再焗：師傅士氣 +6、出餐快 3%' },
+  hood: { name: '強力抽油煙機', area: '廚房', cost: 15000, power: 300, note: '油煙少、衛生分 +3、出餐快 2%；半開放式廚房冇油煙味' },
+  tv: { name: '樓面電視', area: '樓面', cost: 6000, power: 200, note: '睇新聞、賽馬：長者同工人多 4% 入嚟、體驗 +1；但下午茶同晚市坐耐 8%' },
+  sound: { name: '音響（背景音樂）', area: '樓面', cost: 4500, power: 60, note: '體驗 +1' }
+};
+var EQUIP_ORDER = ['kac', 'hood', 'tv', 'sound'];
+var PACK = { name: '外賣打包位', cost: 3500, note: '喺樓面佔一格：外賣打包快 40%、外賣多 4%（車手唔使等）' };
+
+function kitDefault(op) {
+  return op === 'A' ? { stove: 1, prep: 1, wash: 1, fridge: 1, roast: 0, view: 'wall' } :
+    op === 'C' ? { stove: 4, prep: 2, wash: 2, fridge: 2, roast: 0, view: 'wall' } :
+      { stove: 3, prep: 1, wash: 1, fridge: 2, roast: 0, view: 'wall' };
+}
+/* 廚房擺位：返回每件嘅位置；擺唔落就有 err */
+function kitPlace(op, kit) {
+  var dim = SHOP_DIM[op] || SHOP_DIM.B, w = dim[0], d = dim[1], KZ = -d + 2.6;
+  var segs = [
+    { row: 'back', x0: -w / 2 + 0.2, x1: w / 2 - 0.2, z: -d + 0.45, dep: 0.75 },
+    { row: 'front', x0: -w / 2 + 0.2, x1: -1.25, z: KZ - 0.45, dep: 0.6 },
+    { row: 'front', x0: 2.05, x1: w / 2 - 0.2, z: KZ - 0.45, dep: 0.6 }
+  ];
+  segs.forEach(function (s) { s.cur = s.x0; });
+  var out = [], err = '', order = ['stove', 'wash', 'prep', 'fridge', 'roast'];
+  order.forEach(function (t) {
+    var K = KIT[t];
+    for (var i = 0; i < (kit[t] || 0); i++) {
+      var put = null;
+      K.rows.forEach(function (row) { if (put) return; segs.forEach(function (s) { if (put || s.row !== row) return; if (s.cur + K.w <= s.x1 + 1e-6) put = s; }); });
+      if (!put) { if (!err) err = K.name + '擺唔落（第 ' + (i + 1) + ' 個）'; continue; }
+      out.push({ t: t, x: +(put.cur + K.w / 2).toFixed(2), z: put.z, w: K.w, dep: put.dep, row: put.row });
+      put.cur += K.w + 0.15;
+    }
+  });
+  var used = {}; segs.forEach(function (s) { used[s.row] = (used[s.row] || 0) + Math.max(0, s.cur - s.x0 - 0.15); });
+  var cap = { back: segs[0].x1 - segs[0].x0, front: (segs[1].x1 - segs[1].x0) + (segs[2].x1 - segs[2].x0) };
+  return { items: out, err: err, used: used, cap: cap, w: w, d: d, kz: KZ };
+}
+function kitValid(op, kit) {
+  var p = kitPlace(op, kit);
+  if (p.err) return p.err;
+  if ((kit.stove || 0) < 1) return '最少要一個爐頭';
+  if ((kit.wash || 0) < 1) return '最少要一個洗碗盆';
+  if ((kit.fridge || 0) < 1) return '最少要一個雪櫃';
+  return '';
+}
+function kitCost(from, to) {
+  var c = 0;
+  KIT_ORDER.forEach(function (t) { var add = (to[t] || 0) - (from[t] || 0); if (add > 0) c += add * KIT[t].cost; });
+  if (from.view !== to.view) c += KVIEW[to.view].cost;
+  return c;
+}
+function eqCost(from, to) { var c = 0; EQUIP_ORDER.forEach(function (k) { if (to[k] && !from[k]) c += EQUIP[k].cost; }); return c; }
+function ensureSpace(s) {
+  ensureLayout(s);
+  var sh = s.shop;
+  if (!sh.kit) { sh.kit = kitDefault(s.op); sh.kit0 = cloneJ(sh.kit); }
+  if (!sh.kit0) sh.kit0 = kitDefault(s.op);
+  if (!sh.eq) sh.eq = {};
+  if (sh.layout.pack == null) sh.layout.pack = 0;
+}
+/* 信心值：睇唔睇到廚房、廚房乾唔乾淨 */
+function kitTrust(s, kit) {
+  kit = kit || s.shop.kit; var V = KVIEW[kit.view] || KVIEW.wall;
+  return clamp(50 + V.trust + ((s.hyg == null ? 70 : s.hyg) - 70) * V.see, 0, 100);
+}
+/* 引擎每週用：空間同設備嘅效果（相對開局預設） */
+function spaceFx(s, kit, eq, lay) {
+  ensureSpace(s);
+  kit = kit || s.shop.kit; eq = eq || s.shop.eq; lay = lay || s.shop.layout;
+  var k0 = s.shop.kit0, fx = { k: 1, d: 1, food: 1, walk: {}, spendLD: 1, dwellTD: 1, exp: 0, power: 0, moraleK: 0, hyg: 0, packF: 1, take: 1, trust: kitTrust(s, kit) };
+  function step(dl, up1, up2, down) { return dl > 0 ? up1 * Math.min(dl, 1) + up2 * Math.max(0, Math.min(dl - 1, 1)) : down * dl; }
+  fx.k = clamp(1 + step(kit.stove - k0.stove, 0.06, 0.03, 0.12) + step(kit.prep - k0.prep, 0.04, 0.02, 0.06) + (eq.kac ? 0.03 : 0) + (eq.hood ? 0.02 : 0), 0.5, 1.25);
+  fx.d = clamp(1 + step(kit.wash - k0.wash, 0.08, 0.03, 0.15), 0.6, 1.15);
+  var df = kit.fridge - k0.fridge;
+  fx.food = (df > 0 ? 1 - 0.015 * Math.min(df, 2) : 1 + 0.03 * -df) * (kit.roast ? 1.015 : 1); /* 燒味向燒味工場入貨，成本率高 */
+  var tw = 1 + (fx.trust - kitTrust(s, k0)) / 400;
+  SEGS.forEach(function (g) {
+    var m = tw * (g.id === 'tour' ? 1 + (tw - 1) : 1);
+    if (kit.roast && (g.id === 'off' || g.id === 'wrk' || g.id === 'fam')) m *= 1.02;
+    if (eq.tv && (g.id === 'eld' || g.id === 'wrk')) m *= 1.04;
+    fx.walk[g.id] = m;
+  });
+  if (kit.roast) fx.spendLD = 1.02;
+  if (eq.tv) { fx.dwellTD = 1.08; fx.exp += 1; }
+  if (eq.sound) fx.exp += 1;
+  var V = KVIEW[kit.view] || KVIEW.wall; fx.exp += V.exp - (kit.view === 'open' && !eq.hood ? 3 : 0);
+  KIT_ORDER.forEach(function (t) { fx.power += Math.max(0, (kit[t] || 0) - (k0[t] || 0)) * KIT[t].power; });
+  EQUIP_ORDER.forEach(function (k) { if (eq[k]) fx.power += EQUIP[k].power; });
+  if (eq.kac) fx.moraleK = 6;
+  if (eq.hood) fx.hyg = 3;
+  if (lay.pack) { fx.packF = 0.6; fx.take = 1.04; }
+  return fx;
+}
+/* 中間格分配：打包位擺喺最前一行最右（近收銀），其餘按次序擺方枱、二人枱。返回 [{x, z, t}] */
+function layoutCells(g, lay) {
+  var out = [], used = {}, pi = -1;
+  if (lay.pack && g.cells.length) { var z0 = g.cells[0][1]; for (var i = 0; i < g.cells.length; i++) if (g.cells[i][1] === z0) pi = i; used[pi] = 1; out.push({ x: g.cells[pi][0], z: g.cells[pi][1], t: 'pack' }); }
+  var ci = 0;
+  function next() { while (ci < g.cells.length && used[ci]) ci++; return ci < g.cells.length ? ci++ : -1; }
+  for (var q = 0; q < lay.sq; q++) { var a = next(); if (a < 0) break; out.push({ x: g.cells[a][0], z: g.cells[a][1], t: 'sq' }); }
+  for (var k = 0; k < lay.two; k++) { var b = next(); if (b < 0) break; out.push({ x: g.cells[b][0], z: g.cells[b][1], t: 'two' }); }
+  for (var e = next(); e >= 0; e = next()) out.push({ x: g.cells[e][0], z: g.cells[e][1], t: 'empty' });
+  return out;
+}
+
+/* ==== p_menu ==== */
+/* p_menu.js — 菜牌同逐款銷售。售價以 B 街坊茶記為準，其他舖按時段平均價比例調整。
+   cost＝食材成本率（示範估算）；w＝喺嗰個時段嘅基本受歡迎程度；fav＝邊類客特別鍾意（×）；deal＝開咗邊個時段優惠會多咗人叫。
+   引擎每週將每個時段每類客嘅堂食同外賣，按受歡迎程度分落每款；營業額按（數量 × 售價）比例分，總數同引擎一致。 */
+/* v0.12.1：全部按單點價寫，跟餐（飲品、例湯）按時段加錢。base＝單點價（B），side＝大部分客會跟嘅嘢；
+   引擎分營業額用嘅 price＝單點＋跟餐。跟餐價係示範估算；早餐跟飲 +$5 參考星島 2026-05（有茶記早餐跟飲加 $5）。 */
+var ADDON = {
+  bf: [['drink', '跟熱飲', 5]],
+  lu: [['drink', '跟熱飲', 8], ['soup', '跟例湯', 6]],
+  tea: [['drink', '跟熱飲', 5]],
+  din: [['soup', '跟例湯', 6], ['drink', '跟熱飲', 8]]
+};
+var ICED_EXTRA = 4; /* 凍飲再加 */
+function addonOf(slot, k) { var a = (ADDON[slot] || []).filter(function (x) { return x[0] === k; })[0]; return a ? a[2] : 0; }
+var MENU = [
+  /* 早餐（跟熱飲 +$5） */
+  { id: 'bfA', slot: 'bf', cat: '早餐', name: '早餐 A：餐蛋麵＋牛油多士', base: 35, side: ['drink'], cost: 0.27, w: 3, fav: { eld: 1.4, wrk: 1.3 }, deal: ['early', 'eld'] },
+  { id: 'bfB', slot: 'bf', cat: '早餐', name: '早餐 B：火腿通粉＋炒蛋多士', base: 37, side: ['drink'], cost: 0.28, w: 2.5, fav: { off: 1.3, stu: 1.2 }, deal: ['early'] },
+  { id: 'chang', slot: 'bf', cat: '早餐', name: '常餐：沙嗲牛肉麵＋煎蛋多士', base: 43, side: ['drink'], cost: 0.31, w: 2, fav: { wrk: 1.4, off: 1.1 } },
+  /* 午市（跟熱飲 +$8、跟例湯 +$6） */
+  { id: 'porkRice', slot: 'lu', cat: '午市', name: '焗豬扒飯', base: 56, side: ['drink'], cost: 0.36, w: 2.5, fav: { off: 1.3, fam: 1.3, tour: 1.8 } },
+  { id: 'beefHofun', slot: 'lu', cat: '午市', name: '乾炒牛河', base: 52, side: ['drink'], cost: 0.32, w: 2.5, fav: { wrk: 1.4, tour: 1.6 } },
+  { id: 'singapore', slot: 'lu', cat: '午市', name: '星洲炒米', base: 50, side: ['drink'], cost: 0.30, w: 1.5, fav: { off: 1.2 } },
+  { id: 'charsiuEgg', slot: 'lu', cat: '午市', name: '叉燒煎蛋飯', base: 48, side: ['drink'], cost: 0.33, w: 2.5, fav: { wrk: 1.3, stu: 1.2, eld: 1.2 } },
+  { id: 'roastRice', slot: 'lu', cat: '午市', name: '燒味雙拼飯', base: 54, side: ['drink'], cost: 0.37, w: 2.2, fav: { wrk: 1.4, off: 1.3, tour: 1.4 }, req: 'roast' },
+  { id: 'quickLunch', slot: 'lu', cat: '午市', name: '午市快餐：碟頭飯', base: 36, side: ['soup', 'drink'], cost: 0.34, w: 1.5, fav: { off: 1.4, wrk: 1.3, stu: 1.3 }, deal: ['quick'] },
+  /* 下午茶（跟熱飲 +$5） */
+  { id: 'frenchToast', slot: 'tea', cat: '下午茶', name: '西多士', base: 33, side: ['drink'], cost: 0.24, w: 3, fav: { stu: 1.4, tour: 2.5 }, deal: ['teaset'] },
+  { id: 'instNoodle', slot: 'tea', cat: '下午茶', name: '沙嗲牛肉公仔麵＋多士', base: 31, side: ['drink'], cost: 0.27, w: 2.5, fav: { stu: 1.4, eld: 1.1 }, deal: ['teaset', 'stu'] },
+  { id: 'cocktailBun', slot: 'tea', cat: '下午茶', name: '雞尾包（兩個）', base: 25, side: ['drink'], cost: 0.22, w: 1.5, fav: { eld: 1.5 } },
+  /* 晚市（跟例湯 +$6、跟熱飲 +$8） */
+  { id: 'dinRice', slot: 'din', cat: '晚市', name: '晚市碟頭飯', base: 56, side: ['soup'], cost: 0.34, w: 3, fav: { off: 1.3, wrk: 1.3 }, deal: ['soup'] },
+  { id: 'charsiuDin', slot: 'din', cat: '晚市', name: '蜜汁叉燒飯', base: 58, side: ['soup'], cost: 0.36, w: 1.8, fav: { off: 1.3, fam: 1.2 }, req: 'roast' },
+  { id: 'blackBean', slot: 'din', cat: '晚市', name: '豉椒排骨飯', base: 60, side: ['soup'], cost: 0.35, w: 2, fav: { wrk: 1.2, fam: 1.1 } },
+  { id: 'dishes', slot: 'din', cat: '晚市', name: '小菜兩味＋白飯（每位）', base: 72, side: ['soup'], cost: 0.38, w: 1.5, fav: { fam: 1.8 }, deal: ['soup'] },
+  { id: 'family', slot: 'din', cat: '晚市', name: '家庭四人餐（每位，已包例湯同飲品）', base: 68, side: [], cost: 0.36, w: 1, fav: { fam: 3 }, deal: ['fam'] },
+  /* 小食（唔跟餐；slots＝邊幾個時段有得叫） */
+  { id: 'boloBun', kind: 'single', slots: ['bf', 'tea'], cat: '小食', name: '菠蘿油', price: 16, cost: 0.26, w: 1.1, fav: { tour: 4, stu: 1.3, eld: 1.2 } },
+  { id: 'eggTartS', kind: 'single', slots: ['bf', 'tea'], cat: '小食', name: '蛋撻（一件）', price: 9, cost: 0.3, w: 0.8, fav: { eld: 1.4, tour: 2 } },
+  { id: 'butterToast', kind: 'single', slots: ['bf', 'tea'], cat: '小食', name: '牛油多士', price: 14, cost: 0.22, w: 0.4, fav: { eld: 1.2 } },
+  { id: 'fishball', kind: 'single', slots: ['tea', 'din'], cat: '小食', name: '咖喱魚蛋', price: 24, cost: 0.28, w: 0.3, fav: { stu: 1.6 } },
+  /* 飲品（淨飲；跟餐嘅飲品按時段另計） */
+  { id: 'milkTea', kind: 'drink', slot: '*', cat: '飲品', name: '奶茶', price: 24, iced: true, cost: 0.18, w: 0.35, fav: { tour: 2, off: 1.2 } },
+  { id: 'yinyeung', kind: 'drink', slot: '*', cat: '飲品', name: '鴛鴦', price: 25, iced: true, cost: 0.19, w: 0.15, fav: { eld: 1.3, tour: 1.5 } },
+  { id: 'lemonTea', kind: 'drink', slot: '*', cat: '飲品', name: '凍檸茶', price: 26, cost: 0.16, w: 0.3, fav: { stu: 1.4, off: 1.2 } },
+  { id: 'redBean', kind: 'drink', slot: '*', cat: '飲品', name: '紅豆冰', price: 28, cost: 0.2, w: 0.1, fav: { stu: 1.5, tour: 1.5 } }
+];
+MENU.forEach(function (m) { if (m.base != null) m.price = m.base + (m.side || []).reduce(function (t, k) { return t + addonOf(m.slot, k); }, 0); });
+MENU.forEach(function (m) { if (!m.kind) m.kind = 'set'; });
+var KIND_LABEL = { set: '主食', single: '小食', drink: '飲品' };
+var MENU_BY = {}; MENU.forEach(function (m) { MENU_BY[m.id] = m; });
+var MENU_BASE = { bf: 40, lu: 58, tea: 38, din: 68 }; /* B 嘅時段平均價 */
+/* 單點價（菜牌顯示） */
+function menuBase(s, m) {
+  if (m.slot === '*' || m.slots) return Math.round(m.price * s.priceIdx);
+  return Math.round(m.base * s.shop.price[m.slot] / MENU_BASE[m.slot] * s.priceIdx);
+}
+/* 跟餐加幾錢（跟價錢指數，唔跟時段平均價） */
+function addonPrice(s, slot, k) { return k === 'iced' ? Math.round(ICED_EXTRA * s.priceIdx) : Math.round(addonOf(slot, k) * s.priceIdx); }
+/* 一般客實際每份付幾錢＝單點＋佢通常跟嘅嘢；引擎分營業額用 */
+function menuPrice(s, m) {
+  return menuBase(s, m) + (m.side || []).reduce(function (t, k) { return t + addonPrice(s, m.slot, k); }, 0);
+}
+/* 某時段某類客嘅點菜比例 */
+function menuMix(s, slot, seg) {
+  var items = MENU.filter(function (m) { return m.slot === slot || m.slot === '*' || (m.slots && m.slots.indexOf(slot) >= 0); }), out = [], tot = 0;
+  items.forEach(function (m) {
+    var w = m.w * ((m.fav && m.fav[seg]) || 1);
+    if (m.deal && s.deals) m.deal.forEach(function (d) { if (s.deals[d]) w *= 1.8; });
+    if (s.menuOff && s.menuOff[m.id]) w = 0;
+    if (m.req && !(s.shop && s.shop.kit && s.shop.kit[m.req])) w = 0; /* 要燒味架先有得賣 */
+    out.push([m, w]); tot += w;
+  });
+  return out.map(function (x) { return [x[0], tot ? x[1] / tot : 0]; });
+}
+/* 引擎用：將 qty 位客、rev 營業額分落每款 */
+function menuSell(s, r, slot, seg, qty, rev, take) {
+  if (qty <= 0) return;
+  var mix = menuMix(s, slot, seg), den = 0;
+  mix.forEach(function (x) { den += x[1] * menuPrice(s, x[0]); });
+  mix.forEach(function (x) {
+    var m = x[0], q = qty * x[1], o = r.items[m.id] || (r.items[m.id] = { q: 0, rev: 0, take: 0 });
+    o.q += q; o.rev += den ? rev * x[1] * menuPrice(s, m) / den : 0; if (take) o.take += q;
+  });
+}
+/* 每週完：按成本率分食材，總數同引擎食材一致 */
+function menuCost(r, foodAll) {
+  var raw = 0, k; for (k in r.items) raw += r.items[k].rev * MENU_BY[k].cost;
+  var f = raw ? foodAll / raw : 1;
+  for (k in r.items) { var o = r.items[k]; o.food = o.rev * MENU_BY[k].cost * f; }
+}
+
+/* ==== p_engine ==== */
+/* p_engine.js — 店層週引擎。純計算、唔掂 DOM，node 直接跑得。
+   每次 shopStep(s) 推一週（7 日 × 4 時段），隨機數只用 makeRng(s.seed, s.week)。
+   想由遊戲影響引擎：用 s 上面嘅可選欄位（冇設定＝預設行為）。 */
+
+var TASKS = ['K', 'B', 'F', 'D']; /* 廚房、水吧、樓面（落單傳菜收銀）、洗碗 */
+var TASK_NAME = { K: '廚房', B: '水吧', F: '樓面', D: '洗碗', S: '座位' };
+var CAN_DO = { cook: ['K'], bar: ['B'], floor: ['F', 'D'], cashier: ['F'], captain: ['F', 'B'], dish: ['D'], owner: ['K', 'B', 'F', 'D'], pt: ['F', 'D', 'B', 'K'] };
+/* 兼職做廚房只做到多士、煎蛋呢類簡單嘢，效率打折 */
+var CAN_EFF = { pt: { K: 0.5 } };
+var TEMP_ROLE = { K: 'cook', B: 'bar', F: 'floor', D: 'dish' }; /* 替更崗位 */
+var PEAK = { bf: 1.2, lu: 1.35, tea: 1.1, din: 1.25 };
+/* 沙盒敏感度用嘅全域微調（1＝預設） */
+var TUNE = { food: 1, aiFee: 1, plat: 1, churn: 1 };
+var FOOD_BASE = 0.305;    /* 食材（未計損耗）佔營業額，示範估算；統計處 2025 購貨佔收益約 32% */
+var SUPPLIER = { whole: { name: '批發商月結', mult: 1.0, ownerH: 0 }, market: { name: '街市現金', mult: 0.93, ownerH: 5 }, grey: { name: '平價來歷不明貨', mult: 0.85, ownerH: 1 } };
+
+/* ── 效果表（index＝級數 0–3） ── */
+var FX = {
+  ordMin: [1.0, 0.9, 0.9, 0.6], ordQrMin: 0.6, ordErr: [0.02, 0.015, 0.015, 0.013], ordQrErr: 0.006, ordVoiceErrRev: 0.005, ordReviewMin: 0.15,
+  kEff: [1, 1.04, 1.08, 1.12],
+  adminMult: [1, 0.75, 0.45, 0.2],
+  hygViol: [1, 0.9, 0.6, 0.45],
+  msgMin: [40, 30, 15, 6], msgOwnMult: [1, 0.85, 0.3, 0.12],
+  ownMult: [1, 1.15, 1.4, 1.7], ownHandle: [2.5, 2.2, 0.6, 0.3], platShift: [0, 0.03, 0.1, 0.16],
+  crmSave: [0, 0.05, 0.2, 0.3], crmConv: [0, 0.05, 0.15, 0.25],
+  socWalk: [0, 0.02, 0.04, 0.06],
+  priceOff: [0, 0.03, 0.06, 0.08], priceCut: [0, 0.02, 0.035, 0.045],
+  corpOrders: [0, 2, 4, 7],
+  waste: [0.07, 0.064, 0.056, 0.049],
+  buy: [1, 0.996, 0.987, 0.98],
+  power: [1, 0.975, 0.955, 0.935],
+  trainWeeks: [6, 5, 3.5, 2.5],
+  rotaCover: [1, 1, 1.012, 1.02],
+  /* 冇人工審核時 AI 出錯（每週機率、損失） */
+  aiErr: { svc: [0, 0, 0.04, 0.08], ord: [0, 0, 0.12, 0.25], stock: [0, 0, 0.06, 0.14], soc: [0, 0, 0.1, 0.12], msg: [0, 0, 0.08, 0.15], own: [0, 0, 0.08, 0.12], price: [0, 0, 0.05, 0.1], crm: [0, 0, 0.04, 0.08], corp: [0, 0, 0.05, 0.1] },
+  aiErrCost: { svc: 800, ord: 600, stock: 2500, soc: 1800, msg: 800, own: 700, price: 1500, crm: 600, corp: 2000 },
+  aiErrExp: { svc: 1, ord: 2.5, stock: 0.5, soc: 1.5, msg: 1.5, own: 1.5, price: 1, crm: 1, corp: 1 },
+  reviewH: { svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
+};
+
+/* v0.17 落雨：邊日落、幾點落到幾點，由種子同日子決定（純函數，唔用引擎 rng，次序唔會變）。
+   每月有雨日數參考天文台 1991–2020 月平均（≥0.1 毫米，約數）；只計約六成係「明顯影響生意」嘅雨（示範估算）。 */
+var RAIN_DAYS = [6, 9, 11, 12, 15, 19, 18, 17, 15, 8, 6, 5];
+function rainOf(seed, day) {
+  var mo = +isoOf(day).slice(5, 7), p = RAIN_DAYS[mo - 1] / 30 * 0.6;
+  if (RS(seed * 7 + 3, day) >= p) return null;
+  var from = 6 + Math.floor(RS(seed * 7 + 5, day) * 15 * 2) / 2, dur = 1.5 + Math.floor(RS(seed * 7 + 9, day) * 10) / 2;
+  return { from: from, to: Math.min(24, from + dur), heavy: RS(seed * 7 + 11, day) > 0.72 };
+}
+/* 時段同雨重疊幾多（0–1），大雨當 1.4 倍 */
+function rainOverlap(rn, a, b) { if (!rn) return 0; var o = Math.max(0, Math.min(b, rn.to) - Math.max(a, rn.from)) / Math.max(0.5, b - a); return Math.min(1, o) * (rn.heavy ? 1.4 : 1); }
+function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+function wk(m) { return m * 12 / 52; }
+function cloneJ(o) { return JSON.parse(JSON.stringify(o)); }
+
+/* ── 開新店 ── */
+function newShop(opId, seed) {
+  var o = OPENING[opId], base = o.base ? OPENING[o.base] : o;
+  var s = {
+    v: 1, op: opId, seed: seed || 1, week: 0, day: 0,
+    cash: base.cash, purse: 50000, name: o.shopName,
+    shop: { seats: base.seats, seatEff: base.seatEff, open: cloneJ(base.open), price: cloneJ(base.price), rent: base.rent, utilBase: base.utilBase, misc: base.misc },
+    priceIdx: 1, regs: cloneJ(base.regs), regs0: cloneJ(base.regs), walk: cloneJ(base.walk), take: cloneJ(base.take), platOn: base.platOn,
+    qr: 'manual', supplier: 'whole', cnyClose: 1, cnySur: 0, holiday: 'open',
+    rep: 62, exp: 72, hyg: 78, demerits: [], suspendLeft: 0, suspensions: 0, closedDays: 0,
+    staff: [], nextId: 1, ai: {}, review: {}, pending: [],
+    twoDishWeek: base.twoDishWeek || 0, twoDish: false,
+    policy: { autoHire: true, replace: true },
+    loan: 0, hist: [], months: {}, log: [], events: [], cf: true, bankrupt: false
+  };
+  DEPTS.forEach(function (d) { s.ai[d.id] = { lv: 0, prev: 0, since: -99 }; s.review[d.id] = true; });
+  base.staff.forEach(function (p, i) {
+    if (o.keepStaff && o.keepStaff.indexOf(p.name) < 0) return;
+    hireInto(s, p, true);
+  });
+  assignRest(s);
+  /* 員工關係（開局設定，用名對返 id） */
+  s.rel = [];
+  (base.rel || []).forEach(function (x) {
+    var a = s.staff.filter(function (p) { return p.name === x[0]; })[0], b = s.staff.filter(function (p) { return p.name === x[1]; })[0];
+    if (a && b) s.rel.push({ a: a.id, b: b.id, t: x[2], why: x[3] || '', days: 0 });
+  });
+  if (o.aiStart) {
+    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99 }; }
+  }
+  ensureSpace(s);
+  return s;
+}
+/* 休息日：放喺星期一至四（淡），同一崗位同一更嘅人錯開 */
+function assignRest(s) {
+  var closed = []; s.shop.open.days.forEach(function (v, i) { if (!v) closed.push(i); });
+  var used = {};
+  s.staff.forEach(function (p) {
+    if (closed.length && (p.days >= 7 - closed.length || p.role === 'owner')) { p.rest = closed[0]; return; }
+    if (p.sched) return; /* 自己排咗班就唔郁 */
+    var key = (CAN_DO[p.role] || []).join('') + (p.from < 11 ? 'e' : 'l'), best = 0, bc = 99;
+    var cand = p.role === 'owner' ? [6, 0, 1, 2, 3] : [0, 1, 2, 3, 4];
+    cand.forEach(function (d) { var c = (used[key + d] || 0) * 10 + (used['all' + d] || 0); if (c < bc) { bc = c; best = d; } });
+    p.rest = best; used[key + best] = (used[key + best] || 0) + 1; used['all' + best] = (used['all' + best] || 0) + 1;
+    if (p.days <= 5) p.rest2 = (best + 3) % 7;
+  });
+}
+function hireInto(s, p, initial) {
+  var x = cloneJ(p);
+  x.id = s.nextId++;
+  x.morale = x.morale || 70;
+  x.weeksIn = initial ? 60 : 0;
+  x.rest = (x.id * 3) % 7; /* 休息日分散 */
+  var closed = []; s.shop.open.days.forEach(function (v, i) { if (!v) closed.push(i); });
+  if (closed.length && x.days >= 7 - closed.length) x.rest = closed[0]; /* 舖頭有休息日，就跟舖頭放 */
+  if (x.role === 'owner' && closed.length) x.rest = closed[0];
+  if (x.days === 5) x.rest2 = (x.rest + 3) % 7;
+  x.owed = 0; x.al = 0; x.quit = 0;
+  if (!initial) x.reveal = 2 + (x.id * 5) % 5; /* 新人做兩至六週先知全部特質 */
+  s.staff.push(x);
+  return x;
+}
+
+/* ── AI 等級（有磨合期） ── */
+function lvOf(s, id) { var a = s.ai[id]; return a ? a.lv : 0; }
+/* 效果值：由舊級過渡到新級。上線頭 4 週效率由一半升到足額 */
+function fxv(s, id, arr) {
+  var a = s.ai[id]; if (!a) return arr[0];
+  var ago = s.week - a.since, ramp = ago >= 4 ? 1 : clamp(0.5 + ago * 0.125, 0.5, 1);
+  if (s.aiOutage && s.aiOutage[id] > 0) return arr[0];
+  var v = arr[a.prev] + (arr[a.lv] - arr[a.prev]) * ramp, q = aiQual(s, id);
+  return q === 1 ? v : arr[0] + (v - arr[0]) * q;
+}
+/* v0.14 AI 維護、v0.16 AI 模型：效果打折。冇設定（沙盒、平衡測試）＝唔打折。全部示範估算。
+   維護：上線 8 週之後，冇人理每週跌 1.5%（最多 40%）；員工兼顧每週跌 0.5%（最多 15%，老闆每個崗位每週多 15 分鐘）；外判維護唔會跌。
+   模型：商用雲端照價；平價模型月費約 45%、準確度約 93%、出錯 ×1.3；自建開源月費約 15%（另加電費）、準確度約 90%、出錯 ×1.5。只計有 AI 嘅級（L1 普通工具唔受影響）。 */
+var AI_MAINT = { none: { rate: 0.015, cap: 0.4 }, staff: { rate: 0.005, cap: 0.15 }, vendor: { rate: 0, cap: 0 } };
+var AI_MODEL = { cloud: { fee: 1, q: 1, err: 1 }, cheap: { fee: 0.45, q: 0.93, err: 1.3 }, self: { fee: 0.15, q: 0.9, err: 1.5 } };
+function isAiLv(id, lv) { var d = DEPT[id]; return !!(d && lv > 0 && d.levels[lv - 1] && d.levels[lv - 1].ai); }
+function aiDrift(s, id) {
+  var M = s.aiMaint && AI_MAINT[s.aiMaint], a = s.ai[id]; if (!M || !M.rate || !a || !a.lv) return 0;
+  var w = s.week - Math.max(a.since, a.tw != null ? a.tw : -99) - 8;
+  return w > 0 ? Math.min(M.cap, w * M.rate) : 0;
+}
+function aiQual(s, id) {
+  if (!s.aiMaint && !s.aiModel) return 1;
+  var a = s.ai[id], q = 1 - aiDrift(s, id), md = s.aiModel && AI_MODEL[s.aiModel];
+  if (md && a && isAiLv(id, a.lv)) q *= md.q;
+  return q;
+}
+function aiCount(s) { return DEPTS.filter(function (d) { return lvOf(s, d.id) > 0; }).length; }
+function aiFeeWeek(s) {
+  var f = 0, md = s.aiModel && AI_MODEL[s.aiModel], n = 0, extra = 0;
+  DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l > 0) { n++; f += d.levels[l - 1].fee * (md && d.levels[l - 1].ai ? md.fee : 1); } });
+  if (n && s.aiMaint === 'vendor') extra += 800 + 150 * n; /* 外判維護：$800／月起（hoslab 服務價），每多一個崗位 +$150（示範估算） */
+  if (n && s.aiModel === 'self') extra += 350; /* 自建：機器電費每月約 $350（示範估算） */
+  return wk(f) * TUNE.aiFee * (s.aiFeeMult || 1) + wk(extra);
+}
+/* 部署（可以直接跳級）；降級即刻減月費，效果幾週內退返 */
+function deployAI(s, id, to) {
+  var a = s.ai[id], from = a.lv;
+  if (to === from) return { ok: false, why: '已經係呢一級' };
+  if (to > from) {
+    var cost = deployCost(id, from, to);
+    if (s.cash < cost) return { ok: false, why: '現金唔夠：要 $' + cost + '，得 $' + Math.round(s.cash) };
+    s.pending = s.pending.filter(function (p) { return p.id !== id; });
+    s.pending.push({ id: id, to: to, ready: s.week + deployWeeks(id, from, to), cost: cost });
+    oneOff(s, -cost, 'AI 建置：' + DEPT[id].name + ' L' + to, 'ai');
+    return { ok: true, weeks: deployWeeks(id, from, to), cost: cost };
+  }
+  s.pending = s.pending.filter(function (p) { return p.id !== id; });
+  s.ai[id] = { lv: to, prev: a.lv, since: s.week };
+  return { ok: true, weeks: 0, cost: 0 };
+}
+/* 部署到期：週尾檢查，到期就由下一週開始生效 */
+function activatePending(s) {
+  s.pending = s.pending.filter(function (p) {
+    if (p.ready <= s.week) { var a = s.ai[p.id]; s.ai[p.id] = { lv: p.to, prev: a.lv, since: s.week }; s.log.push([s.day, 'AI 上線：' + DEPT[p.id].name + ' L' + p.to]); return false; }
+    return true;
+  });
+}
+function cancelDeploy(s, id) { s.pending = s.pending.filter(function (p) { return p.id !== id; }); }
+
+/* 一次性收支：一律經呢度，月結對得上數 */
+function oneOff(s, amt, why, cat) {
+  s.cash += amt;
+  var m = monthOf(s.day); var M = s.months[m] || (s.months[m] = newMonth());
+  M.oneOff += amt; M.items.push([why, amt, cat || 'other']);
+}
+function newMonth() { return { rev: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: 0, util: 0, misc: 0, aifee: 0, aierr: 0, oneOff: 0, other: 0, cust: 0, weeks: 0, items: [], profit: 0, div: 0 }; }
+
+/* ── 員工每日可用分鐘 ── */
+/* 排班：p.sched[dow] ＝ 0（休息）或者 [開工, 收工]；冇設定就用 p.from／p.to 同休息日 */
+function shiftOf(p, dow) {
+  if (p.sched) { var x = p.sched[dow]; return x ? x : null; }
+  return staffWorks(p, dow) ? [p.from, p.to] : null;
+}
+function weekHours(p, openDays) {
+  var h = 0, n = 0; for (var d = 0; d < 7; d++) { var x = shiftOf(p, d); if (x) { h += x[1] - x[0]; n++; } }
+  return openDays != null && n > openDays ? h * openDays / n : h;
+}
+function staffWorks(p, dow) {
+  if (p.sched) return !!p.sched[dow];
+  if (p.days >= 7) return true;
+  if (dow === p.rest) return false;
+  if (p.days <= 5 && dow === p.rest2) return false;
+  return true;
+}
+/* 每人做得嘅工序（崗位＋跨崗培訓學識嘅）同效率 */
+function canOf(p) { var c = CAN_DO[p.role] || []; return p.extra && p.extra.length ? c.concat(p.extra.filter(function (x) { return c.indexOf(x) < 0; })) : c; }
+function effOf(p) { var e = {}, b = CAN_EFF[p.role] || {}; for (var k in b) e[k] = b[k]; if (p.extraEff) for (var k2 in p.extraEff) e[k2] = p.extraEff[k2]; return e; }
+function overlapH(a1, a2, b1, b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
+function staffEff(s, p) {
+  var ramp = 1;
+  if (p.weeksIn < 60) { var tw = fxv(s, 'train', FX.trainWeeks); ramp = clamp(0.55 + 0.45 * p.weeksIn / tw, 0.55, 1); }
+  return p.skill * (0.85 + 0.15 * p.morale / 100) * ramp;
+}
+
+/* 水位分配：每個人嘅分鐘分去佢做得嘅工序，令最緊嗰樣最鬆 */
+function allocate(workers, need) {
+  var got = { K: 0, B: 0, F: 0, D: 0 }, CH = 12;
+  for (var c = 0; c < CH; c++) {
+    for (var i = 0; i < workers.length; i++) {
+      var w = workers[i], best = null, br = -1;
+      for (var j = 0; j < w.can.length; j++) {
+        var t = w.can[j]; if (need[t] <= 0) continue;
+        var r = need[t] / (got[t] + 1e-6);
+        if (r > br) { br = r; best = t; }
+      }
+      if (best) got[best] += w.min / CH * (w.eff && w.eff[best] != null ? w.eff[best] : 1);
+    }
+  }
+  return got;
+}
+function softServe(u, pat) { var x = u / pat; return 1 / Math.pow(1 + Math.pow(x, 6), 1 / 6); }
+
+/* ── 一週 ── */
+function shopStep(s) {
+  var rng = makeRng((s.seed * 7919 + s.week * 104729) >>> 0);
+  var o = OPENING[s.op];
+  activatePending(s);
+  if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
+  if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
+  if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
+
+  var r = {
+    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */,
+    aifee: aiFeeWeek(s), aierr: 0, cust: 0, dine: 0, take: 0, lost: 0, demand: 0, slot: {}, bottle: {}, uMax: 0, wait: 0,
+    needMin: { K: 0, B: 0, F: 0, D: 0 }, adminH: 0, ownerH: 0, otH: 0, errs: 0, segServed: {}, segLost: {}, regsLost: 0, regsSaved: 0, regsNew: 0,
+    platOrders: 0, ownOrders: 0, corpOrders: 0, closed: 0, notes: [], days: []
+  };
+  SLOTS.forEach(function (sl) { r.slot[sl.id] = { d: 0, s: 0, u: 0, n: 0, rev: 0 }; });
+  r.items = {}; r.segRev = {}; SEGS.forEach(function (g) { r.segServed[g.id] = 0; r.segLost[g.id] = 0; r.segRev[g.id] = 0; });
+
+  /* AI 等級值 */
+  var L = {}; DEPTS.forEach(function (d) { L[d.id] = lvOf(s, d.id); });
+  var qrOn = L.ord >= 2 && s.qr !== 'manual';
+  var voice = L.ord >= 3;
+  var walkMult = 0.55 + 0.9 * s.rep / 100;
+  var SM = segMods(s); r.segMods = SM;
+  var platShift = fxv(s, 'own', FX.platShift);
+  var ownMult = fxv(s, 'own', FX.ownMult);
+  var ownHandle = fxv(s, 'own', FX.ownHandle) * fxv(s, 'msg', FX.msgOwnMult);
+  var kEff = fxv(s, 'kds', FX.kEff);
+  var offB = fxv(s, 'price', FX.priceOff), offCut = fxv(s, 'price', FX.priceCut);
+  var cover = fxv(s, 'rota', FX.rotaCover);
+  var nStaff = s.staff.length;
+
+  /* 行政工時（每週） */
+  var custGuess = s.hist.length ? s.hist[s.hist.length - 1].cust : 2000;
+  var admin = {
+    stock: (3 + custGuess * 0.0012) * fxv(s, 'stock', FX.adminMult) + SUPPLIER[s.supplier].ownerH,
+    acct: (2 + custGuess * 0.0006) * fxv(s, 'acct', FX.adminMult),
+    rota: (0.5 + 0.3 * nStaff) * fxv(s, 'rota', FX.adminMult),
+    hyg: 3 * fxv(s, 'hyg', FX.adminMult),
+    msg: 2 * fxv(s, 'msg', FX.adminMult),
+    soc: L.soc >= 1 ? 3 * [1, 1, 0.4, 0.25][L.soc] : 0,
+    corp: L.corp >= 1 ? [0, 2, 1, 0.6][L.corp] : 0,
+    buy: 1.5 * [1, 1, 0.4, 0.2][L.buy],
+    crm: L.crm >= 1 ? [0, 1, 0.5, 0.3][L.crm] : 0,
+    post: PROMOS.reduce(function (a, p) { return a + (promoOn(s, p.id) ? p.ownerH * (p.post && L.soc >= 2 ? 0.3 : 1) : 0); }, 0),
+    chat: s.adminExtra || 0, /* 老闆同熟客傾偈 */
+    maint: s.aiMaint === 'staff' ? Math.min(3, 0.25 * aiCount(s)) : 0, /* v0.14 員工兼顧 AI 維護：每個崗位每週約 15 分鐘 */
+    selfhost: s.aiModel === 'self' && aiCount(s) ? 1.5 : 0 /* v0.16 自建模型要人睇住部機 */
+  };
+  s.adminExtra = 0;
+  /* 冇審核就慳咗覆核時間；有審核要加返 */
+  for (var rid in FX.reviewH) if (L[rid] >= 2 && s.review[rid]) admin[rid] = (admin[rid] || 0) + FX.reviewH[rid] * (L[rid] - 1) * 0.5;
+  var adminH = 0; for (var ak in admin) adminH += admin[ak];
+  r.admin = admin; r.adminH = adminH;
+  /* 行政由老闆做；有部長就分走衛生同排更 */
+  var owner = s.staff.filter(function (p) { return p.role === 'owner'; })[0];
+  var capt = s.staff.filter(function (p) { return p.role === 'captain'; });
+  var ownerAdmin = adminH - (capt.length ? (admin.hyg + admin.rota) : 0);
+  var captAdmin = capt.length ? (admin.hyg + admin.rota) / capt.length : 0;
+
+  /* 熟客「老樣」同體驗加減 */
+  /* 打風：六至十月每週約 5% 機會有一日停業 */
+  var mo0 = +isoOf(s.day).slice(5, 7);
+  if (mo0 >= 6 && mo0 <= 10 && rng() < 0.05) { s.typhoonDay = s.day + Math.floor(rng() * 7); r.notes.push('八號風球'); }
+  var corpPerDay = fxv(s, 'corp', FX.corpOrders) / 5;
+  s.staff.forEach(function (p) { p._h = 0; p._d = 0; p._long = 0; });
+  (s.rel || []).forEach(function (x) { x.days = 0; });
+  var byId = {}; s.staff.forEach(function (p) { byId[p.id] = p; });
+
+  ensureSpace(s);
+  if (s.shop.layoutNext) { s.shop.layout = s.shop.layoutNext; s.shop.seats = layoutSeats(s.shop.layout); delete s.shop.layoutNext; } /* 改擺位：今週起生效 */
+  if (s.shop.kitNext) { s.shop.kit = s.shop.kitNext; delete s.shop.kitNext; }
+  if (s.shop.eqNext) { s.shop.eq = s.shop.eqNext; delete s.shop.eqNext; }
+  var SP = spaceFx(s); r.trust = SP.trust; /* 廚房、設備、打包位 */
+  /* 替更：上星期嘅走咗；今星期嘅（tempsNext）加入，只返指定嗰日 */
+  s.staff = s.staff.filter(function (p) { return !p.temp; });
+  (s.tempsNext || []).forEach(function (t) {
+    var sched = [0, 0, 0, 0, 0, 0, 0]; sched[t.dow] = [t.from, t.to];
+    s.staff.push({ id: s.nextId++, name: '替更・' + NAME_POOL[(s.nextId * 7) % NAME_POOL.length], role: TEMP_ROLE[t.area] || 'floor', hourly: t.rate, skill: 0.8, morale: 70, weeksIn: 60, temp: true, sched: sched, from: t.from, to: t.to, days: 1, rest: (t.dow + 1) % 7, trait: ['替更'], owed: 0, al: 0, quit: 0, _h: 0, _d: 0, _long: 0 });
+  });
+  r.temps = (s.tempsNext || []).length; delete s.tempsNext;
+  var seffW = layoutEff(s), aisleF = (AISLES[s.shop.layout.aisle] || AISLES.std).floor; /* 座位同空間安排 */
+  r.seats = s.shop.seats; r.seatEff = seffW;
+  for (var dd = 0; dd < 7; dd++) {
+    var day = s.day + dd, dow = dowOf(day), hol = holidayOf(day), iso = isoOf(day);
+    var yr = +iso.slice(0, 4), cnyIso = CNY_DAY[yr], cnyOff = cnyIso ? daysBetweenIso(cnyIso, iso) : 99;
+    var isCny = cnyOff >= 0 && cnyOff <= 2;
+    var openToday = !!s.shop.open.days[dow] || (hol && s.shop.open.days[dow]);
+    if (isCny && cnyOff < s.cnyClose) openToday = false;
+    if (s.suspendLeft > 0) { openToday = false; s.suspendLeft--; r.notes.push('停牌'); }
+    var why = '';
+    if (!s.shop.open.days[dow]) why = '休息日';
+    if (isCny && cnyOff < s.cnyClose) why = '農曆新年休息';
+    if (s.typhoonDay === day) { openToday = false; why = '八號風球'; }
+    if (r.notes.indexOf('停牌') >= 0 && !openToday && !why) why = '停牌';
+    /* 逐日紀錄：遊戲用嚟一日一日播 */
+    var rec = { day: day, iso: iso, dow: dow, hol: hol ? hol[0] : null, open: openToday, why: why, rev: 0, dine: 0, take: 0, lost: 0, slot: {}, on: [], cny: isCny };
+    var rainD = s.rainOn ? rainOf(s.wSeed || s.seed, day) : null; if (rainD) rec.rain = rainD; /* v0.17：冇 s.rainOn＝唔落雨（沙盒、平衡測試） */
+    r.days.push(rec);
+    if (!openToday) { r.closed++; continue; }
+    var rev0 = r.revDine + r.revTake + r.revCorp, dine0 = r.dine, take0 = r.take, lost0 = r.lost;
+    var weekendish = dow >= 5 || !!hol;
+    /* 員工當日 */
+    var statH = hol && (hol[1] || yr >= 2028);
+    var present = s.staff.filter(function (p) {
+      if (p.quit && p.quit <= day) return false;
+      if (!staffWorks(p, dow)) return false;
+      if (p.role !== 'owner') {
+        if (statH) p.owed = (p.owed || 0) + 1;            /* 法定假日返工：之後要補假 */
+        else if (dow === 1 && p.owed > 0) { p.owed--; return false; } /* 星期二補假 */
+        p.al = (p.al || 0) + 7 / 312;                      /* 有薪年假（最少 7 日） */
+        if (dow === 2 && p.al >= 1) { p.al -= 1; return false; }
+        if (rng() < 0.012) { r.sick = (r.sick || 0) + 1; return false; } /* 病假 */
+      }
+      return true;
+    });
+    var ownerToday = owner && present.indexOf(owner) >= 0;
+    /* 今日每人嘅更、工時；關係（同更三個鐘以上先計） */
+    var shiftT = {}, relMod = {};
+    present.forEach(function (p) { var x = shiftOf(p, dow) || [p.from, p.to]; shiftT[p.id] = x; var hh = x[1] - x[0]; p._h += hh; p._d++; if (hh > 10) p._long++; });
+    (s.rel || []).forEach(function (x) {
+      var a = shiftT[x.a], b = shiftT[x.b]; if (!a || !b || overlapH(a[0], a[1], b[0], b[1]) < 3) return;
+      x.days++;
+      var e = x.t === 'friend' ? 0.04 : x.t === 'feud' ? -0.06 : 0.02;
+      relMod[x.a] = (relMod[x.a] || 0) + e; relMod[x.b] = (relMod[x.b] || 0) + e;
+    });
+    rec.need = {}; rec.sh = shiftT;
+    var opH = s.shop.open.to - s.shop.open.from;
+    /* 季節 */
+    var mo = +iso.slice(5, 7);
+    var summer = (mo === 7 || mo === 8);
+    var tyMult = 1;
+    var north = weekendish ? (hol ? 0.8 : 0.9) : 1; /* 長週末北上 */
+
+    for (var si = 0; si < SLOTS.length; si++) {
+      var sl = SLOTS[si];
+      var from = Math.max(sl.from, s.shop.open.from), to = Math.min(sl.to, s.shop.open.to);
+      var hrs = to - from; if (hrs < 1) continue; /* 唔夠一個鐘嘅時段當冇開 */
+      var frac = hrs / (sl.to - sl.from);
+      /* 需求；落雨：散客少 18%、熟客少 6%（按時段同雨重疊比例，示範估算） */
+      var segD = {}, dSum = 0, rf = rainOverlap(rainD, from, to), rainR = 1 - 0.06 * rf, rainW = 1 - 0.18 * rf;
+      for (var gi = 0; gi < SEGS.length; gi++) {
+        var g = SEGS[gi], mix = g.mix[sl.id]; if (!mix) { segD[g.id] = 0; continue; }
+        var fwd = 7 / (5 + 2 * g.we), dayF = weekendish ? g.we * fwd : fwd;
+        if (g.id === 'fam' || g.id === 'off') dayF *= north;
+        if (g.id === 'stu' && summer) dayF *= 0.55;
+        if (isCny) dayF *= (g.id === 'fam' ? 1.3 : 0.6);
+        var gm = SM[g.id], gs = (SM.slot[sl.id] || {})[g.id] || SLOT_ONE;
+        if (g.id === 'tour' && hol) dayF *= 1.2; /* 長假期遊客多啲 */
+        var reg = s.regs[g.id] * g.visits / 7 * dayF * mix * gm.freq * gs.freq;
+        var pf = Math.pow(s.priceIdx, -g.elast);
+        var wb = walkMult;
+        if (s.twoDish && (sl.id === 'lu' || sl.id === 'din') && g.id !== 'fam' && g.id !== 'stu' && g.id !== 'tour') wb *= 0.86;
+        var walk = (s.walk[g.id] * gm.walk + gm.add) * dayF * mix * wb * pf * gs.walk * (SP.walk[g.id] || 1);
+        var dmd = (reg * rainR + walk * rainW) * frac * (1 + (rng() - 0.5) * 0.16) * tyMult;
+        if (sl.id === 'tea' || sl.id === 'din') dmd *= 1 + offB;
+        segD[g.id] = dmd; dSum += dmd;
+      }
+      /* 外賣 */
+      var tShare = { bf: 0.05, lu: 0.55, tea: 0.12, din: 0.28 }[sl.id];
+      var hasDin = s.shop.open.to > 18;
+      if (!hasDin) tShare = { bf: 0.08, lu: 0.7, tea: 0.22, din: 0 }[sl.id];
+      var takeDay = weekendish ? 0.8 : 1.05;
+      var platO = s.platOn ? s.take.plat * tShare * takeDay * walkMult * (1 - platShift) * (s.twoDish ? 0.92 : 1) : 0;
+      var ownO = s.take.own * tShare * takeDay * ownMult * (0.8 + 0.4 * s.rep / 100) + (s.platOn ? s.take.plat * tShare * takeDay * platShift * 0.8 : 0);
+      platO *= SP.take; ownO *= SP.take; /* 打包位：車手唔使等，外賣多啲 */
+      if (rf) { platO *= 1 + 0.22 * rf; ownO *= 1 + 0.15 * rf; } /* 落雨外賣多（示範估算） */
+      if (!s.platOn) ownO += s.take.plat * tShare * 0.25 * ownMult;
+      var corpO = (sl.id === 'bf' && !weekendish) ? corpPerDay : 0;
+      /* 每位客要嘅分鐘 */
+      var qrShare = 0, ordMin, errRate;
+      if (voice) { ordMin = FX.ordMin[3] + (s.review.ord ? FX.ordReviewMin : 0); errRate = s.review.ord ? FX.ordVoiceErrRev : FX.ordErr[3]; }
+      else { ordMin = fxv(s, 'ord', FX.ordMin); errRate = fxv(s, 'ord', FX.ordErr); }
+      if (qrOn && !voice) {
+        var qs = 0; for (var gq = 0; gq < SEGS.length; gq++) qs += segD[SEGS[gq].id] * (s.qr === 'forced' ? 1 : SEGS[gq].qr);
+        qrShare = dSum > 0 ? qs / dSum : 0;
+        ordMin = qrShare * FX.ordQrMin + (1 - qrShare) * ordMin;
+        errRate = qrShare * FX.ordQrErr + (1 - qrShare) * errRate;
+      }
+      var takeO = platO + ownO;
+      var need = {
+        K: ((dSum + takeO) * sl.kMin * (SM.kMin[sl.id] || 1) + corpO * 70) / (kEff * SP.k),
+        B: (dSum + takeO * 0.7) * sl.bMin * 0.72,
+        F: dSum * (ordMin + 0.85 + 0.3) + (platO * 1.0 + ownO * (1.0 + ownHandle)) * SP.packF + corpO * 20,
+        D: (dSum * 0.8 + takeO * 0.15) / SP.d
+      };
+      /* 訊息同電話打斷（分攤喺營業時段） */
+      need.F += fxv(s, 'msg', FX.msgMin) * hrs / opH;
+      need.F *= aisleF;
+      var pk = PEAK[sl.id] * (SM.peak[sl.id] || 1);
+      /* 員工分鐘 */
+      var workers = [];
+      for (var pi = 0; pi < present.length; pi++) {
+        var p = present[pi], sh = shiftT[p.id], oh = overlapH(sh[0], sh[1], from, to); if (oh <= 0) continue;
+        var m = oh * 60 * staffEff(s, p) * cover * (1 + (relMod[p.id] || 0));
+        /* 老闆嘅行政（入貨、做數）喺更以外做：唔扣營業時間產能，但計入老闆工時 */
+        if (p.role === 'captain') { var shiftC = Math.max(1, weekHours(p)); m *= clamp(1 - 0.5 * captAdmin / shiftC - 0.15, 0.3, 1); }
+        workers.push({ can: canOf(p), min: m, eff: effOf(p) });
+      }
+      var needPk = { K: need.K * pk, B: need.B * pk, F: need.F * pk, D: need.D * pk };
+      rec.need[sl.id] = { K: needPk.K / (hrs * 60), B: needPk.B / (hrs * 60), F: needPk.F / (hrs * 60), D: needPk.D / (hrs * 60), from: from, to: to };
+      var got = allocate(workers, needPk);
+      var u = 0, bt = 'S';
+      for (var ti = 0; ti < 4; ti++) { var t = TASKS[ti]; if (needPk[t] <= 0) continue; var ut = got[t] > 0 ? needPk[t] / got[t] : 9; if (ut > u) { u = ut; bt = t; } }
+      var seatCap = s.shop.seats * seffW * hrs * 60 / (sl.dwell * ((sl.id === 'tea' || sl.id === 'din') ? SP.dwellTD : 1));
+      var uS = dSum * pk / seatCap; if (uS > u) { u = uS; bt = 'S'; }
+      /* 服務 */
+      var served = 0, segS = 0, slotRev0 = r.revDine + r.revTake + r.revCorp;
+      for (var gs = 0; gs < SEGS.length; gs++) {
+        var gg = SEGS[gs], dv = segD[gg.id]; if (!dv) continue;
+        var gm2 = SM[gg.id], f = softServe(u, gg.pat * gm2.pat);
+        r.segServed[gg.id] += dv * f; r.segLost[gg.id] += dv * (1 - f);
+        served += dv * f;
+        var gs2 = (SM.slot[sl.id] || {})[gg.id] || SLOT_ONE;
+        var price = s.shop.price[sl.id] * gg.spend * gm2.spend * gs2.spend * s.priceIdx * ((sl.id === 'tea' || sl.id === 'din') ? 1 - offCut : 1) * ((sl.id === 'lu' || sl.id === 'din') ? SP.spendLD : 1);
+        if (isCny && s.cnySur) price *= 1 + s.cnySur;
+        r.revDine += dv * f * price; r.slot[sl.id].rev += dv * f * price; r.segRev[gg.id] += dv * f * price;
+        menuSell(s, r, sl.id, gg.id, dv * f, dv * f * price, false);
+      }
+      var ft = softServe(u, 1.0);
+      var platS = platO * ft, ownS = ownO * ft, corpS = corpO * (u > 1.3 ? 0.5 : 1);
+      var tp = s.shop.price.lu * 0.95 * s.priceIdx;
+      r.revTake += (platS + ownS) * tp;
+      menuSell(s, r, sl.id, 'off', platS + ownS, (platS + ownS) * tp, true);
+      r.plat += platS * tp * (s.platFee || PLAT_FEE) * TUNE.plat;
+      r.pack += (platS + ownS) * PACK_COST;
+      r.revCorp += corpS * 650;
+      r.platOrders += platS; r.ownOrders += ownS; r.corpOrders += corpS;
+      rec.slot[sl.id] = { d: dSum, s: served, u: u, bt: bt, plat: platS, own: ownS, corp: corpS, from: from, to: to, rev: r.revDine + r.revTake + r.revCorp - slotRev0 };
+      r.dine += served; r.take += platS + ownS; r.lost += dSum - served + (takeO - platS - ownS);
+      r.demand += dSum + takeO;
+      r.errs += served * errRate;
+      for (var tk = 0; tk < 4; tk++) r.needMin[TASKS[tk]] += need[TASKS[tk]];
+      var so = r.slot[sl.id]; so.d += dSum; so.s += served; so.u += u * dSum; so.n += dSum;
+      r.bottle[bt] = (r.bottle[bt] || 0) + dSum;
+      if (u > r.uMax) r.uMax = u;
+      r.wait += Math.min(35, 4 + 30 * Math.pow(Math.max(0, u - 0.7), 1.5)) * dSum; /* 等太耐嘅客會走，唔會無限等 */
+      /* 加班：做唔切嗰陣，員工會頂住做（每人最多加 15%） */
+      if (u > 1) r.otH += Math.min(0.15, u - 1) * workers.reduce(function (a, w) { return a + w.min; }, 0) / 60;
+    }
+    rec.rev = r.revDine + r.revTake + r.revCorp - rev0; rec.dine = r.dine - dine0; rec.take = r.take - take0; rec.lost = r.lost - lost0;
+    rec.on = present.map(function (p) { return p.id; });
+  }
+  /* ── 收支 ── */
+  r.rev = r.revDine + r.revTake + r.revCorp;
+  r.cust = r.dine + r.take;
+  /* 食材通脹：統計處 2026 年第二季食肆購貨同比 +2.5%，收益只 +0.4%（遊戲按每年 2.5% 慢慢加） */
+  var foodRate = FOOD_BASE * (1 + 0.025 * s.week / 52) * TUNE.food * (1 + fxv(s, 'waste', FX.waste)) * SUPPLIER[s.supplier].mult * fxv(s, 'buy', FX.buy) * SP.food;
+  r.food = r.rev * foodRate + r.errs * 18; /* 落錯單要重做 */
+  r.foodRate = foodRate;
+  menuCost(r, r.food * (r.revDine + r.revTake) / Math.max(1, r.rev));
+  s.itemTot = s.itemTot || {}; for (var ik in r.items) { var it = s.itemTot[ik] || (s.itemTot[ik] = { q: 0, rev: 0, food: 0 }); it.q += r.items[ik].q; it.rev += r.items[ik].rev; it.food += r.items[ik].food; }
+  var openDays = 7 - r.closed;
+  r.util = (wk(s.shop.utilBase) * (0.35 + 0.65 * openDays / 7) + wk(SP.power)) * fxv(s, 'power', FX.power); /* SP.power：加咗嘅設備每月電費 */
+  /* 人工 */
+  var wageW = 0, mpfW = 0, ownerH = 0;
+  s.staff.forEach(function (p) {
+    if (p.quit && p.quit <= s.day) return;
+    var pay;
+    if (p.hourly) { pay = Math.max(p.hourly, MIN_WAGE) * (p._h || 0); } /* 兼職按實際返工鐘數 */
+    else pay = wk(p.wage);
+    wageW += pay; mpfW += Math.min(pay * MPF_RATE, wk(MPF_CAP));
+    if (p.role === 'owner') ownerH = (p._h || 0) + ownerAdmin;
+  });
+  /* 加班費（示範估算：按時薪計，八成人有補水） */
+  var otPay = r.otH * 0.8 * 95;
+  r.wage = wageW + otPay; r.mpf = mpfW; r.ownerH = ownerH + (owner ? r.otH * 0.25 : 0);
+  /* AI 出錯（冇審核） */
+  var errExp = 0;
+  for (var eid in FX.aiErr) {
+    var lv = L[eid]; if (lv < 1) continue;
+    var pErr = FX.aiErr[eid][lv] * (s.review[eid] ? 0.3 : 1) * (s.aiModel && AI_MODEL[s.aiModel] && isAiLv(eid, lv) ? AI_MODEL[s.aiModel].err : 1);
+    if (rng() < pErr) { r.aierr += FX.aiErrCost[eid]; errExp += FX.aiErrExp[eid]; r.notes.push('AI出錯:' + eid); }
+  }
+  /* ── 體驗分 ── */
+  var dTot = Math.max(1, r.demand);
+  r.wait = r.wait / Math.max(1, r.dine + r.lost);
+  var lostShare = r.lost / dTot;
+  var skillK = avgSkill(s, 'cook'), skillB = avgSkill(s, 'bar');
+  var exp = 70 - Math.min(25, Math.max(0, r.wait - 9) * 1.2) - lostShare * 35 - (r.errs / Math.max(1, r.dine)) * 150 + (skillK - 1) * 25 + (skillB - 1) * 20 + (s.hyg - 70) * 0.1 - errExp;
+  var eldShare = (r.segServed.eld + r.segLost.eld) / dTot;
+  if (qrOn && s.qr === 'forced') exp -= 14 * eldShare;
+  if (voice) exp += 2; if (L.crm >= 2) exp += 1;
+  if (s.priceIdx > 1) exp -= (s.priceIdx - 1) * 40;
+  exp += layoutExp(s) + SP.exp;
+  r.exp = clamp(exp, 0, 100);
+  var dineAll = 0; SEGS.forEach(function (g) { dineAll += r.segServed[g.id]; });
+  s.tourShare = r.tourShare = dineAll ? r.segServed.tour / dineAll : 0;
+  s.exp = r.exp;
+  s.rep = clamp(s.rep + (r.exp - s.rep) * 0.1 - (r.closed >= 3 ? 1 : 0), 0, 100);
+  r.rep = s.rep;
+  /* ── 熟客 ── */
+  var save = fxv(s, 'crm', FX.crmSave), conv = fxv(s, 'crm', FX.crmConv) * (s.crmConsent ? 0.7 : 1);
+  SEGS.forEach(function (g) {
+    if (!g.visits) return; /* 遊客冇熟客 */
+    var ch = SM[g.id].churn + 0.004 + Math.max(0, 62 - r.exp) / 40 * 0.02 + Math.max(0, s.priceIdx - 1) * 0.12 * g.elast;
+    if (s.twoDish && g.id !== 'fam' && g.id !== 'stu') ch += s.loyalty ? 0.0012 : 0.003;
+    if (g.id === 'eld' && qrOn && s.qr === 'forced') ch += 0.012;
+    if (g.id === 'eld' && s.masterGone) ch += 0.004;
+    ch *= TUNE.churn;
+    var lostR = s.regs[g.id] * ch, savedR = lostR * save;
+    var walkServed = r.segServed[g.id] * (s.walk[g.id] / Math.max(1, s.walk[g.id] + s.regs[g.id] * g.visits / 7));
+    var newR = walkServed * 0.0025 * Math.pow(r.exp / 70, 2) * (1 + conv);
+    var cap = s.regs0[g.id] * 1.15 + 3; /* 街坊人數有限 */
+    s.regs[g.id] = clamp(s.regs[g.id] - lostR + savedR + newR, 0, cap);
+    r.regsLost += lostR - savedR; r.regsSaved += savedR; r.regsNew += newR;
+  });
+  r.crmCost = r.regsSaved * 15;
+  /* ── 衛生同巡查 ── */
+  var dishU = (r.bottle.D || 0) / Math.max(1, r.dine), kU = (r.bottle.K || 0) / Math.max(1, r.dine);
+  s.hyg = clamp(s.hyg + ((capt.length ? 80 : 74) + SP.hyg - s.hyg) * 0.15 - (r.uMax > 1.3 ? 1.5 : 0) - dishU * 5 - kU * 1.5 + (rng() - 0.5) * 3, 0, 100);
+  if (rng() < 0.015) { var spoil = L.hyg >= 2 ? 500 : 3000; r.misc += spoil; r.notes.push('雪櫃故障，損失 $' + spoil); }
+  if (s.supplier === 'grey' && rng() < 0.012) { addDemerit(s, 10, '來歷不明凍肉'); s.rep = clamp(s.rep - 12, 0, 100); r.notes.push('平價貨被揭發'); }
+  if (rng() < 0.1) {
+    var pV = clamp((75 - s.hyg) / 50, 0.03, 0.8) * fxv(s, 'hyg', FX.hygViol);
+    if (rng() < pV) addDemerit(s, s.hyg < 35 ? 15 : s.hyg < 50 ? 10 : 5, '食環署巡查');
+    r.inspected = true;
+  }
+  /* ── 員工士氣同離職 ── */
+  var over = r.otH / Math.max(1, s.staff.length);
+  s.staff.forEach(function (p) {
+    if (p.role === 'owner' || p.temp) return;
+    p.boost = (p.boost || 0) * 0.92;
+    var relB = 0;
+    (s.rel || []).forEach(function (x) { if ((x.a === p.id || x.b === p.id) && x.days) relB += x.t === 'feud' ? -2 * x.days : x.t === 'friend' ? 1 * x.days : 0.5 * x.days; });
+    var shiftPen = (p._d >= 7 ? 10 : 0) + Math.max(0, (p._h || 0) - 60) * 0.6 + (p._long || 0) * 1.5; /* 冇休息日、每週超過 60 個鐘、一更超過 10 個鐘 */
+    p.lastRelB = relB; p.lastShiftPen = shiftPen;
+    var target = 70 + p.boost + relB - shiftPen - over * 4 - (s.week < (p.stressUntil || 0) ? 12 : 0) - (p.trait && p.trait.indexOf('怕 AI') >= 0 && (L.ord >= 2 || L.kds >= 2) ? 10 : 0) + (p.role === 'cook' || p.role === 'chef' ? SP.moraleK : 0);
+    p.morale = clamp(p.morale + (target - p.morale) * 0.25, 0, 100);
+    p.weeksIn++;
+    if (p.extraEff) for (var xk in p.extraEff) p.extraEff[xk] = Math.min(0.9, p.extraEff[xk] + 0.04); /* 跨崗做得耐慢慢熟 */
+    if (!p.quit) {
+      var pq = 0.002 + Math.max(0, 50 - p.morale) / 50 * 0.03;
+      if (L.rota >= 3) pq *= 0.85;
+      if (p.master && !s.masterRisk) pq *= 0.4; /* 老師傅唔會輕易走 */
+      if (p.friendLeft > s.week) pq *= 2.5; /* 好朋友走咗，佢都想走 */
+      if (rng() < pq) { p.quit = s.day + 14 + 7; r.notes.push('辭職:' + p.name); s.log.push([s.day, p.name + ' 遞信辭職（兩星期後走）']); }
+    }
+  });
+  /* 關係：師徒（徒弟升技術）、唔夾（記低畀事件）、新關係（一齊做耐咗先出現） */
+  var byId2 = {}; s.staff.forEach(function (p) { byId2[p.id] = p; });
+  (s.rel || []).forEach(function (x) {
+    var A = byId2[x.a], B = byId2[x.b]; if (!A || !B) return;
+    if (x.t === 'mentor' && x.days) B.skill = Math.min(1.15, B.skill + 0.003 * x.days);
+    if (x.t === 'feud' && x.days >= 3) r.notes.push('不和:' + A.name + ':' + B.name);
+  });
+  if (s.staff.length > 3 && rng() < 0.12) {
+    var pool = s.staff.filter(function (p) { return p.role !== 'owner' && !p.temp && p.weeksIn >= 4; });
+    var A2 = pool[Math.floor(rng() * pool.length)], B2 = pool[Math.floor(rng() * pool.length)];
+    if (A2 && B2 && A2 !== B2 && !(s.rel || []).some(function (x) { return (x.a === A2.id && x.b === B2.id) || (x.a === B2.id && x.b === A2.id); })) {
+      var hot = /脾氣差|易嬲|惡|硬頸/.test((A2.trait || []).concat(B2.trait || []).join(''));
+      var t = rng() < (hot ? 0.55 : 0.25) ? 'feud' : 'friend';
+      s.rel = s.rel || []; s.rel.push({ a: A2.id, b: B2.id, t: t, why: t === 'feud' ? '做嘢手勢唔同，成日嗌交' : '一齊返工耐咗，傾得埋', days: 0, since: s.week });
+      r.notes.push('新關係:' + A2.name + ':' + B2.name + ':' + t);
+    }
+  }
+  /* 走咗嘅人：移除，必要時補人（請人要等兩星期） */
+  var gone = s.staff.filter(function (p) { return p.quit && p.quit <= s.day + 7; });
+  gone.forEach(function (p) {
+    if (p.master) { s.masterGone = true; s.rep = clamp(s.rep - 5, 0, 100); }
+    (s.rel || []).forEach(function (x) {
+      var other = x.a === p.id ? byId2[x.b] : x.b === p.id ? byId2[x.a] : null; if (!other) return;
+      if (x.t === 'friend') { other.morale = Math.max(0, other.morale - 20); other.friendLeft = s.week + 6; r.notes.push('朋友走:' + other.name + ':' + p.name); }
+      if (x.t === 'mentor' && x.a === p.id) { other.morale = Math.max(0, other.morale - 12); r.notes.push('師傅走:' + other.name + ':' + p.name); }
+      if (x.t === 'feud') other.morale = Math.min(100, other.morale + 8);
+    });
+    var skip = s.policy.noReplaceRoles && s.policy.noReplaceRoles.indexOf(p.role) >= 0 && s.staff.length - 1 > (s.policy.minStaff || 0);
+    if (s.policy.replace && p.role !== 'owner' && !skip) s.hireQ = (s.hireQ || []).concat([{ role: p.role, wage: p.wage, hourly: p.hourly, from: p.from, to: p.to, days: p.days, at: s.week + 2 }]);
+  });
+  s.staff = s.staff.filter(function (p) { return !(p.quit && p.quit <= s.day + 7); });
+  s.rel = (s.rel || []).filter(function (x) { return s.staff.some(function (p) { return p.id === x.a; }) && s.staff.some(function (p) { return p.id === x.b; }); });
+  if (s.hireQ) s.hireQ = s.hireQ.filter(function (h) {
+    if (h.at > s.week) return true;
+    var nh = hireInto(s, h.cv ? { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait } : { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
+    s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']);
+    assignRest(s);
+    return false;
+  });
+  /* ── 現金 ── */
+  var cost = r.food + r.plat + r.pack + r.wage + r.mpf + r.rent + r.util + r.misc + r.aifee + r.aierr + r.crmCost;
+  if (s.loan > 0) { r.interest = s.loan * (s.loanHi ? 0.15 : 0.08) / 52; cost += r.interest; }
+  r.cost = cost; r.profit = r.rev - cost;
+  s.cash += r.profit;
+  /* 月帳 */
+  var mth = monthOf(s.day + 3), M = s.months[mth] || (s.months[mth] = newMonth());
+  ['rev', 'food', 'plat', 'pack', 'wage', 'mpf', 'rent', 'util', 'misc', 'aifee', 'aierr'].forEach(function (k) { M[k] += r[k]; });
+  M.other += r.crmCost + (r.interest || 0); M.cust += r.cust; M.weeks++;
+  M.profit += r.profit;
+  r.cash = s.cash; r.month = mth;
+  if (s.cash < -200000) s.bankrupt = true;
+  s.hist.push(slimR(r));
+  s.week++; s.day += 7;
+  activatePending(s);
+  /* 月尾：一半利潤分紅入小金庫（蝕錢唔分、要留兩個月租做週轉） */
+  var nm = monthOf(s.day + 3);
+  if (nm !== mth) closeMonth(s, mth);
+  return r;
+}
+function slimR(r) {
+  var o = {}; for (var k in r) if (k !== 'admin' && k !== 'notes' && k !== 'days' && k !== 'segMods') o[k] = r[k];
+  o.notes = r.notes.slice(0, 6); o.admin = r.admin; return o;
+}
+function closeMonth(s, m) {
+  var M = s.months[m]; if (!M) return;
+  var p = M.profit + M.oneOff;
+  if (p > 0 && s.cash > s.shop.rent * 2) { var d = Math.min(p * 0.5, s.cash - s.shop.rent * 2); M.div = d; s.cash -= d; s.purse += d; }
+}
+function avgSkill(s, role) {
+  var a = s.staff.filter(function (p) { return p.role === role || (role === 'bar' && p.role === 'owner' && s.op === 'A'); });
+  if (!a.length) return 1;
+  return a.reduce(function (x, p) { return x + p.skill; }, 0) / a.length;
+}
+function addDemerit(s, pts, why) {
+  s.demerits.push({ week: s.week, pts: pts, why: why });
+  s.demerits = s.demerits.filter(function (d) { return d.week > s.week - 52; });
+  var sum = s.demerits.reduce(function (a, d) { return a + d.pts; }, 0);
+  s.log.push([s.day, '違例記分 ' + pts + ' 分（' + why + '），12 個月累計 ' + sum + ' 分']);
+  if (sum >= 15) {
+    s.suspensions++;
+    s.suspendLeft = s.suspensions >= 3 ? 999 : s.suspensions === 2 ? 14 : 7;
+    s.demerits = [];
+    s.log.push([s.day, s.suspensions >= 3 ? '牌照被取消' : '牌照暫時吊銷 ' + s.suspendLeft + ' 日']);
+  }
+}
+var NAME_POOL = ['阿明', '阿傑', '阿婷', '阿 Kit', '阿慧', '阿華', '阿 Man', '阿琪', '阿成', '阿麗', '阿 Ray', '阿芳', '阿 Ling', '阿偉', '阿欣'];
+function newName(s, rng) { return NAME_POOL[Math.floor(rng() * NAME_POOL.length)] + (s.nextId % 10); }
+
+/* ── AI 帳單：同一週冇 AI（或者冇某組 AI）會點 ── */
+function stepWithLedger(s) {
+  if (!s.cf) return { r: shopStep(s) };
+  var base = cloneJ(s); base.cf = false;
+  var noAll = cloneJ(base), noTime = cloneJ(base), noEarn = cloneJ(base), noCut = cloneJ(base);
+  function strip(x, kind) { DEPTS.forEach(function (d) { if (!kind || d.kind === kind) { x.ai[d.id] = { lv: 0, prev: 0, since: -99 }; } }); x.pending = []; }
+  strip(noAll); strip(noTime, 'time'); strip(noEarn, 'earn'); strip(noCut, 'cut');
+  var rA = shopStep(noAll), rT = shopStep(noTime), rE = shopStep(noEarn), rC = shopStep(noCut);
+  var r = shopStep(s);
+  var needH = function (x) { return (x.needMin.K + x.needMin.B + x.needMin.F + x.needMin.D) / 60 + x.adminH; };
+  /* 節省時間組：按每位客計，同一班客少咗幾多鐘 */
+  var hoursSaved = Math.max(0, (needH(rT) / Math.max(1, rT.cust) - needH(r) / Math.max(1, r.cust)) * r.cust);
+  var setupAmort = 0; DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l > 0) setupAmort += deployCost(d.id, 0, l) / 52; });
+  var led = {
+    timeH: hoursSaved, timeVal: hoursSaved * 95, timeCash: r.profit - rT.profit,
+    earn: r.profit - rE.profit, cut: r.profit - rC.profit,
+    fee: r.aifee, setup: setupAmort, err: r.aierr,
+    net: r.profit - rA.profit - setupAmort, noAI: { profit: rA.profit, rev: rA.rev, cust: rA.cust, exp: rA.exp, ownerH: rA.ownerH, wait: rA.wait, lost: rA.lost }
+  };
+  s.hist[s.hist.length - 1].led = led;
+  r.led = led;
+  return { r: r, led: led };
+}
+
+/* ==== p_sim ==== */
+/* p_sim.js — 策略、一年模擬、目標檢查。沙盒同平衡測試共用。純計算。 */
+
+/* 策略：每週開頭做嘅決定（AI 部署同非 AI 決定） */
+var STRATS = {
+  none: { name: '乜都唔做', desc: '照舊經營，唔用 AI，有人走就請返', act: function () {} },
+  smart: { name: '精明老闆', desc: '先上 L2 慳時間同慳成本，再開自家外賣同熟客會員；長者照人手落單',
+    act: function (s, w) {
+      var plan = SMART_PLAN[s.op] || SMART_PLAN.B;
+      (plan[w] || []).forEach(function (x) { doAct(s, x); });
+    } },
+  allL2: { name: '全部 L2', desc: '第一週將 ' + DEPTS.length + ' 個崗位全部上 L2，有人工審核', act: function (s, w) { if (w === 0) DEPTS.forEach(function (d) { deployAI(s, d.id, 2); }); if (w === 0) s.qr = 'mixed'; } },
+  allL3: { name: '全部 L3', desc: '第一週全部上 L3，有人工審核', act: function (s, w) { if (w === 0) DEPTS.forEach(function (d) { deployAI(s, d.id, 3); }); if (w === 0) s.qr = 'mixed'; } },
+  lean: { name: '全 AI 減人', desc: '全部 L3、冇審核、強制掃碼，有人走唔補', act: function (s, w) { if (w === 0) { DEPTS.forEach(function (d) { deployAI(s, d.id, 3); s.review[d.id] = false; }); s.qr = 'forced'; s.policy.replace = false; } } }
+};
+/* 每個開局嘅精明做法（週數 → 動作） */
+var SMART_PLAN = {
+  A: {
+    0: [['ai', 'acct', 2], ['ai', 'stock', 2], ['ai', 'hyg', 2], ['ai', 'msg', 2], ['ai', 'buy', 2], ['ai', 'rota', 1], ['ai', 'own', 2]],
+    4: [['ptShift', '阿欣', 10, 18], ['ownerShift', 6.5, 15.5]],
+    8: [['ai', 'crm', 2]]
+  },
+  B: {
+    0: [['ai', 'ord', 2], ['qr', 'mixed'], ['ai', 'kds', 2], ['ai', 'stock', 2], ['ai', 'acct', 2]],
+    3: [['ai', 'crm', 2], ['ai', 'own', 2], ['ai', 'waste', 2], ['ai', 'buy', 2]],
+    7: [['ai', 'rota', 2], ['ai', 'soc', 2], ['ai', 'price', 2], ['ai', 'hyg', 2], ['ai', 'msg', 2]],
+    14: [['ai', 'crm', 3], ['ai', 'train', 2], ['ai', 'power', 2], ['deal', 'fam']]
+  },
+  C: {
+    0: [['ai', 'ord', 2], ['qr', 'mixed'], ['ai', 'stock', 2], ['ai', 'acct', 2], ['ai', 'waste', 2], ['ai', 'buy', 2], ['ai', 'power', 2], ['noReplace', ['floor', 'dish'], 15]],
+    3: [['ai', 'crm', 2], ['ai', 'own', 2], ['ai', 'rota', 2], ['ai', 'kds', 2]],
+    6: [['ai', 'train', 2], ['ai', 'price', 2], ['ai', 'msg', 2], ['ai', 'hyg', 2], ['ai', 'svc', 2]],
+    10: [['ai', 'crm', 3], ['ai', 'soc', 2], ['promo', 'xhs']],
+    30: [['promo', 'xhs']]
+  }
+};
+function doAct(s, x) {
+  if (x[0] === 'ai') deployAI(s, x[1], x[2]);
+  else if (x[0] === 'qr') s.qr = x[1];
+  else if (x[0] === 'hirePt') { hireInto(s, { name: x[1], role: 'pt', hourly: 65, from: x[2], to: x[3], days: 6, skill: 0.85, trait: ['未知', '未知'] }, false); assignRest(s); }
+  else if (x[0] === 'ptShift') { s.staff.forEach(function (p) { if (p.name === x[1]) { p.from = x[2]; p.to = x[3]; } }); }
+  else if (x[0] === 'ownerShift') { s.staff.forEach(function (p) { if (p.role === 'owner') { p.from = x[1]; p.to = x[2]; } }); }
+  else if (x[0] === 'noReplace') { s.policy.noReplaceRoles = x[1]; s.policy.minStaff = x[2]; }
+  else if (x[0] === 'promo') { ensureShop(s); var p = PROMO[x[1]]; if (p && !promoOn(s, p.id)) { if (p.cost) oneOff(s, -p.cost, p.name, 'misc'); s.promo[p.id] = s.week + p.weeks; } }
+  else if (x[0] === 'deal') { ensureShop(s); s.deals[x[1]] = true; }
+}
+
+/* ── 傳統對照店：同規模、唔用 AI、做唔切就請人；跟足玩家嘅非 AI 決定 ── */
+var CTRL_ROLE = { K: { role: 'cook', wage: 22000 }, B: { role: 'bar', wage: 19000 }, F: { role: 'floor', wage: 17000 }, D: { role: 'dish', wage: 15000 } };
+function newControl(s) {
+  var c = newShop(OPENING[s.op].base || s.op, s.seed + 99);
+  c.cf = false; c.isControl = true; c.hires = 0; c.lastHire = -99; c.name = '隔籬（傳統對照店）';
+  return c;
+}
+/* 對照店跟玩家：收費、營業時間、外賣平台、入貨渠道、新年安排、舖租同座位。唔跟 AI、人手、口碑 */
+function syncControl(c, s) {
+  c.priceIdx = s.priceIdx; c.shop.open = cloneJ(s.shop.open); c.shop.price = cloneJ(s.shop.price);
+  c.platOn = s.platOn; c.supplier = s.supplier; c.cnyClose = s.cnyClose; c.cnySur = s.cnySur;
+  c.shop.rent = s.shop.rent; c.shop.seats = s.shop.seats; c.twoDishWeek = s.twoDishWeek;
+  if (s.typhoonDay != null) c.typhoonDay = s.typhoonDay;
+  /* 宣傳同優惠係老闆自己做嘅決定（唔係 AI），對照店照跟；crowdFix 都跟 */
+  c.promo = cloneJ(s.promo || {}); c.deals = cloneJ(s.deals || {}); c.crowdFix = s.crowdFix;
+}
+function controlPolicy(c) {
+  var h = c.hist.slice(-3); if (h.length < 3) return;
+  var lost = h.reduce(function (a, x) { return a + x.lost; }, 0) / h.reduce(function (a, x) { return a + x.demand; }, 0);
+  if (lost < 0.08 || c.hires >= 2 || c.week - c.lastHire < 8) return;
+  /* 老闆會計數：走咗嘅生意（毛利）夠唔夠俾人工先請 */
+  var lostCust = h.reduce(function (a, x) { return a + x.lost; }, 0) / 3;
+  var avgSpend = h.reduce(function (a, x) { return a + x.rev; }, 0) / Math.max(1, h.reduce(function (a, x) { return a + x.cust; }, 0));
+  var gain = lostCust * 0.35 * avgSpend * 0.62 * 52 / 12;   /* 估請人可以救返三成半 */
+  var small = c.shop.seats < 40;
+  var cost = small ? 65 * 5 * 6 * 52 / 12 : 19000 * 1.05;
+  if (gain < cost * 1.2) return;
+  var b = {}; h.forEach(function (x) { for (var k in x.bottle) b[k] = (b[k] || 0) + x.bottle[k]; });
+  var top = null, tv = 0; for (var k in b) if (k !== 'S' && b[k] > tv) { tv = b[k]; top = k; }
+  if (!top) return;
+  var R = CTRL_ROLE[top];
+  /* 請人嘅更：邊個時段最緊就頂邊個 */
+  var sl = {}; h.forEach(function (x) { for (var k in x.slot) sl[k] = (sl[k] || 0) + (x.slot[k].n ? x.slot[k].u / x.slot[k].n : 0); });
+  var worst = 'lu', wv = 0; for (var k2 in sl) if (sl[k2] > wv) { wv = sl[k2]; worst = k2; }
+  var sh = { bf: [6.5, 15.5], lu: [10.5, 19.5], tea: [12, 21], din: [13, 22] }[worst];
+  if (small) hireInto(c, { name: '兼職' + (c.hires + 1), role: 'pt', hourly: 65, from: { bf: 7, lu: 11, tea: 13, din: 16 }[worst], to: Math.min({ bf: 12, lu: 16, tea: 18, din: 21 }[worst], c.shop.open.to), days: 6, skill: 0.85, trait: ['未知', '未知'] }, false);
+  else hireInto(c, { name: '新同事' + (c.hires + 1), role: R.role, wage: R.wage, from: sh[0], to: Math.min(sh[1], c.shop.open.to), days: 6, skill: 0.85, trait: ['未知', '未知'] }, false);
+  assignRest(c); c.hires++; c.lastHire = c.week;
+  c.log.push([c.day, '對照店做唔切，請多一個' + (small ? '兼職' : ROLES[R.role].name)]);
+}
+
+/* 一年（或者 n 週） */
+function runSim(op, strat, seed, weeks, opts) {
+  opts = opts || {};
+  var s = newShop(op, seed); s.cf = !!opts.ledger;
+  var c = opts.control ? newControl(s) : null;
+  if (opts.tweak) { opts.tweak(s); if (c) opts.tweak(c); }
+  var st = STRATS[strat] || STRATS.none, out = [], cout = [];
+  for (var w = 0; w < (weeks || 52); w++) {
+    st.act(s, w);
+    var res = stepWithLedger(s);
+    out.push(res.r);
+    if (c) { syncControl(c, s); cout.push(shopStep(c)); controlPolicy(c); }
+    if (s.bankrupt) break;
+  }
+  return { s: s, weeks: out, goal: checkGoal(s), c: c, cweeks: cout };
+}
+
+/* 目標 */
+function monthRows(s) {
+  return Object.keys(s.months).map(Number).sort(function (a, b) { return a - b; }).map(function (m) {
+    var M = s.months[m];
+    var weeks = s.hist.filter(function (h) { return h.month === m; });
+    var oh = weeks.length ? weeks.reduce(function (a, h) { return a + h.ownerH; }, 0) / weeks.length : 0;
+    return { m: m, label: monthLabel(m), rev: M.rev, profit: M.profit + M.oneOff, op: M.profit, ownerH: oh, cust: M.cust, weeks: M.weeks, M: M };
+  });
+}
+function checkGoal(s) {
+  var o = OPENING[s.op], g = o.goal, rows = monthRows(s).filter(function (r) { return r.weeks >= 4; });
+  var res = { ok: false, text: g.text, detail: '' };
+  if (g.type === 'A') {
+    var run = 0, best = 0;
+    rows.forEach(function (r) { if (r.profit >= 0 && r.ownerH <= 66) { run++; best = Math.max(best, run); } else run = 0; });
+    res.ok = best >= 3; res.detail = '最長連續達標 ' + best + ' 個月';
+  } else if (g.type === 'B') {
+    var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
+    var tp = rows.reduce(function (a, r) { return a + r.profit; }, 0);
+    res.ok = r1 / r0 >= 0.85 && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
+  } else if (g.type === 'C') {
+    var run2 = 0, best2 = 0, lim = rows.filter(function (r) { return r.m <= monthOf(39 * 7); });
+    lim.forEach(function (r) { if (r.profit > 0) { run2++; best2 = Math.max(best2, run2); } else run2 = 0; });
+    var master = s.staff.some(function (p) { return p.master; });
+    res.ok = best2 >= 2 && master && !s.firedMaster; res.detail = '連續盈利 ' + best2 + ' 個月' + (master ? '' : '；祥哥唔喺度');
+  } else { res.ok = true; res.detail = '示範'; }
+  if (s.bankrupt) { res.ok = false; res.detail += '（破產）'; }
+  return res;
+}
+
+/* ══ 回本比較（v0.12）：同一個起點、同一組隨機數，逐個做法試行 N 週，同「乜都唔做」比較 ══
+   gain = 每週平均多賺（已扣月費、人工、電費）；payback = 建置費 ÷ gain（週）。AI 有上線時間同磨合期，所以頭幾週效果細。 */
+var PAYBACK = [
+  { id: 'aiOrd', short: 'AI 落單', grp: 'AI', name: 'AI 落單 L2', note: '後生客掃碼落單，長者照叫伙記', ok: function (s) { return lvOf(s, 'ord') < 2; }, cost: function (s) { return deployCost('ord', lvOf(s, 'ord'), 2); }, apply: function (s) { deployAI(s, 'ord', 2); if (s.qr === 'manual') s.qr = 'mixed'; } },
+  { id: 'aiKds', short: 'AI 出單', grp: 'AI', name: 'AI 出單排序 L2', note: '廚房按時間同菜式排單', ok: function (s) { return lvOf(s, 'kds') < 2; }, cost: function (s) { return deployCost('kds', lvOf(s, 'kds'), 2); }, apply: function (s) { deployAI(s, 'kds', 2); } },
+  { id: 'aiCrm', short: 'AI 會員', grp: 'AI', name: 'AI 熟客會員 L2', note: '熟客少咗嚟就提你', ok: function (s) { return lvOf(s, 'crm') < 2; }, cost: function (s) { return deployCost('crm', lvOf(s, 'crm'), 2); }, apply: function (s) { deployAI(s, 'crm', 2); } },
+  { id: 'aiBuy', short: 'AI 格價', grp: 'AI', name: 'AI 入貨格價 L2', note: '幾間供應商比價', ok: function (s) { return lvOf(s, 'buy') < 2; }, cost: function (s) { return deployCost('buy', lvOf(s, 'buy'), 2); }, apply: function (s) { deployAI(s, 'buy', 2); } },
+  { id: 'glass', short: '玻璃廚房', grp: '裝修', name: '透明玻璃廚房', note: '客睇到廚房，信心值 +12', ok: function (s) { ensureSpace(s); return s.shop.kit.view === 'wall'; }, cost: function () { return KVIEW.glass.cost; }, apply: function (s) { s.shop.kit.view = 'glass'; } },
+  { id: 'roast', short: '燒味架', grp: '裝修', name: '燒味架', note: '多兩款燒味飯', ok: function (s) { ensureSpace(s); var k = cloneJ(s.shop.kit); k.roast = 1; return !s.shop.kit.roast && !kitPlace(s.op, k).err; }, cost: function () { return KIT.roast.cost; }, apply: function (s) { s.shop.kit.roast = 1; } },
+  { id: 'stove', short: '加爐', grp: '裝修', name: '加一個爐', note: '繁忙時多一個師傅同時炒', ok: function (s) { ensureSpace(s); var k = cloneJ(s.shop.kit); k.stove++; return !kitPlace(s.op, k).err; }, cost: function () { return KIT.stove.cost; }, apply: function (s) { s.shop.kit.stove++; } },
+  { id: 'pack', short: '打包位', grp: '裝修', name: '外賣打包位', note: '佔樓面一格，外賣快啲', ok: function (s) { ensureSpace(s); return !s.shop.layout.pack; }, cost: function () { return PACK.cost; }, apply: function (s) { var L = s.shop.layout; L.pack = 1; while (layoutValid(s.op, L) && L.sq > 0) L.sq--; s.shop.seats = layoutSeats(L); } },
+  { id: 'tv', short: '電視', grp: '裝修', name: '樓面電視', note: '長者同工人多啲入嚟，但坐耐啲', ok: function (s) { ensureSpace(s); return !s.shop.eq.tv; }, cost: function () { return EQUIP.tv.cost; }, apply: function (s) { s.shop.eq.tv = 1; } },
+  { id: 'temp', short: '週末替更', grp: '人手', name: '星期六日午市各請一個樓面替更', note: '每週都請，冇建置費', ok: function () { return true; }, cost: function () { return 0; }, apply: function () {}, weekly: function (s) { s.tempsNext = [5, 6].map(function (d) { return { dow: d, area: 'F', from: 11.5, to: 15, rate: 95 }; }); } },
+  { id: 'hire', short: '加樓面', grp: '人手', name: '多請一個全職樓面', note: '月薪約 $17,000', ok: function () { return true; }, cost: function () { return 0; }, apply: function (s) { hireInto(s, { name: '新樓面', role: 'floor', wage: 17000, from: 10, to: 20, days: 6, skill: 0.9, trait: ['穩陣'] }); } }
+];
+function paybackRun(s0, weeks) {
+  weeks = weeks || 12;
+  var base = cloneJ(s0); base.cf = false; base.log = []; base.hist = (base.hist || []).slice(-4); base.cash = 1e9;
+  function run(st, opt) { var x = cloneJ(st), tot = 0, lost = 0; if (opt) opt.apply(x); for (var i = 0; i < weeks; i++) { if (opt && opt.weekly) opt.weekly(x); var r = shopStep(x); tot += r.profit; lost += r.lost; } return { p: tot, lost: lost }; }
+  var b = run(base, null);
+  return PAYBACK.filter(function (o) { return o.ok(base); }).map(function (o) {
+    var t = run(base, o), cost = o.cost(base), gain = (t.p - b.p) / weeks;
+    return { id: o.id, short: o.short, grp: o.grp, name: o.name, note: o.note, cost: cost, gain: gain, lostDiff: (t.lost - b.lost) / weeks, net: t.p - b.p - cost,
+      payback: gain > 0 ? (cost > 0 ? cost / gain : 0) : null };
+  }).sort(function (a, b2) { return b2.net - a.net; });
+}
+
+/* ==== p_sandbox ==== */
+/* p_sandbox.js — 沙盒模擬器：唔玩遊戲都可以直接試數。
+   12 個月現金、每月帳、AI 帳單、敏感度龍捲風圖、蒙地卡羅、策略比較、數據來源。 */
+var SB = {
+  op: 'B', strat: 'smart', seed: 1, years: 1, tab: 'over', res: null, cache: {},
+  tune: { demand: 1, spend: 1, food: 1, rent: 1, wage: 1, aiFee: 1, plat: 1, churn: 1 }
+};
+var TUNE_DEF = [
+  ['demand', '客量'], ['spend', '平均消費'], ['food', '食材成本率'], ['rent', '舖租'],
+  ['wage', '人工'], ['aiFee', 'AI 月費'], ['plat', '平台抽佣'], ['churn', '熟客流失率']
+];
+var TABS = [['over', '概覽'], ['month', '每月帳'], ['ai', 'AI 帳單'], ['tornado', '敏感度'], ['mc', '蒙地卡羅'], ['cmp', '策略比較'], ['pay', '回本比較'], ['src', '數據來源同假設']];
+
+function $(q, el) { return (el || document).querySelector(q); }
+function money(n, sign) { var a = Math.abs(Math.round(n)); var s = '$' + a.toLocaleString('en-US'); return n < 0 ? '−' + s : (sign && n > 0 ? '+' + s : s); }
+function kmoney(n) { var a = Math.abs(n), s; s = a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a) + ''; return (n < 0 ? '−$' : '$') + s; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* ── 模擬（套用微調） ── */
+function withTune(tune, fn) {
+  var old = { food: TUNE.food, aiFee: TUNE.aiFee, plat: TUNE.plat, churn: TUNE.churn };
+  TUNE.food = tune.food; TUNE.aiFee = tune.aiFee; TUNE.plat = tune.plat; TUNE.churn = tune.churn;
+  try { return fn(); } finally { for (var k in old) TUNE[k] = old[k]; }
+}
+function tweakOf(tune) {
+  return function (s) {
+    for (var g in s.regs) { s.regs[g] *= tune.demand; s.regs0[g] *= tune.demand; s.walk[g] *= tune.demand; }
+    s.take.plat *= tune.demand; s.take.own *= tune.demand;
+    for (var k in s.shop.price) s.shop.price[k] *= tune.spend;
+    s.shop.rent *= tune.rent;
+    s.staff.forEach(function (p) { if (p.wage) p.wage *= tune.wage; if (p.hourly) p.hourly *= tune.wage; });
+  };
+}
+function simOnce(op, strat, seed, weeks, tune, opts) {
+  opts = opts || {};
+  return withTune(tune, function () { return runSim(op, strat, seed, weeks, { tweak: tweakOf(tune), ledger: opts.ledger, control: opts.control }); });
+}
+function yearProfit(s) { return monthRows(s).reduce(function (a, r) { return a + r.profit; }, 0); }
+
+/* ── 版面 ── */
+function sbRender() {
+  var root = $('#sb'); if (!root) return;
+  var o = OPENING[SB.op];
+  root.innerHTML =
+    '<div class="sb-top"><div><div class="sb-brand">hoslab · AI 重構茶餐廳</div><h1 class="sb-title">沙盒模擬器</h1></div><span class="sb-ver">' + VERSION + '</span><div class="sb-sp"></div>' +
+    '<button class="pill" data-act="sbTheme">切換深淺色</button></div>' +
+    '<div class="sb-ctrl">' +
+    '<div class="sb-group"><label>開局</label>' + OPENINGS.map(function (x) { return '<button class="pill' + (x.id === SB.op ? ' on' : '') + '" data-act="sbOp" data-v="' + x.id + '">' + x.id + ' ' + esc(x.name) + '</button>'; }).join('') + '</div>' +
+    '<div class="sb-group"><label>策略</label><select data-in="strat">' + Object.keys(STRATS).map(function (k) { return '<option value="' + k + '"' + (k === SB.strat ? ' selected' : '') + (SB.op === 'D' && k !== 'none' ? ' disabled' : '') + '>' + esc(STRATS[k].name) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="sb-group"><label>年數</label>' + [1, 2].map(function (y) { return '<button class="pill' + (SB.years === y ? ' on' : '') + '" data-act="sbYears" data-v="' + y + '">' + y + ' 年</button>'; }).join('') + '</div>' +
+    '<div class="sb-group"><label>隨機種子</label><input type="number" min="1" max="9999" value="' + SB.seed + '" data-in="seed"></div>' +
+    '</div>' +
+    '<details class="sb-tune"' + (SB.tuneOpen ? ' open' : '') + '><summary>假設微調（全部 1.00＝預設；用嚟試「如果呢個數錯咗會點」）</summary><div class="tune-grid">' +
+    TUNE_DEF.map(function (t) { return '<div class="tune-row"><span>' + t[1] + '</span><input type="range" min="0.7" max="1.3" step="0.05" value="' + SB.tune[t[0]] + '" data-tune="' + t[0] + '"><output>×' + SB.tune[t[0]].toFixed(2) + '</output></div>'; }).join('') +
+    '</div><button class="pill" data-act="sbTuneReset">還原預設</button></details>' +
+    '<div class="card" style="padding:10px 14px"><b>' + esc(o.shopName) + '</b>　<span style="color:var(--text-secondary)">' + esc(o.place) + ' · 難度 ' + o.diff + '</span><div class="note" style="margin-top:4px">' + esc(o.story) + '</div><div class="note"><b style="color:var(--text-primary)">目標：</b>' + esc(o.goal.text) + '</div></div>' +
+    '<div class="tabs">' + TABS.map(function (t) { return '<button class="pill' + (SB.tab === t[0] ? ' on' : '') + '" data-act="sbTab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div id="sbBody"></div>';
+  if (SB.op === 'D' && SB.strat !== 'none') SB.strat = 'none';
+  sbBody();
+}
+function sbBody() {
+  var el = $('#sbBody'); if (!el) return;
+  if (SB.tab === 'over') return tabOver(el);
+  if (SB.tab === 'month') return tabMonth(el);
+  if (SB.tab === 'ai') return tabAI(el);
+  if (SB.tab === 'tornado') return tabTornado(el);
+  if (SB.tab === 'mc') return tabMC(el);
+  if (SB.tab === 'cmp') return tabCmp(el);
+  if (SB.tab === 'pay') return tabPay(el);
+  if (SB.tab === 'src') return tabSrc(el);
+}
+function mainRun() {
+  var key = [SB.op, SB.strat, SB.seed, SB.years, JSON.stringify(SB.tune)].join('|');
+  if (SB.res && SB.res.key === key) return SB.res;
+  var r = simOnce(SB.op, SB.strat, SB.seed, 52 * SB.years, SB.tune, { ledger: true, control: true });
+  r.key = key; SB.res = r; return r;
+}
+
+/* ── 概覽 ── */
+function tabOver(el) {
+  var r = mainRun(), s = r.s, c = r.c;
+  var yp = yearProfit(s), cp = yearProfit(c);
+  var last = s.hist.slice(-8), avg = function (a, f) { return a.reduce(function (x, y) { return x + f(y); }, 0) / Math.max(1, a.length); };
+  var ownerH = avg(last, function (h) { return h.ownerH; }), ownerH0 = avg(s.hist.slice(0, 4), function (h) { return h.ownerH; });
+  var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
+  var cr1 = 0; for (var k2 in c.regs) cr1 += c.regs[k2];
+  var g = r.goal;
+  el.innerHTML =
+    '<div class="tiles">' +
+    tile('盈虧（' + SB.years + ' 年）', money(yp), '對照店 ' + money(cp)) +
+    tile('期尾現金', money(s.cash), '開局 ' + money(OPENING[OPENING[SB.op].base || SB.op].cash) + '；小金庫 ' + money(s.purse)) +
+    tile('老闆每週工時', Math.round(ownerH) + ' 個鐘', '頭 4 週 ' + Math.round(ownerH0) + ' 個鐘') +
+    tile('熟客留存', Math.round(r1 / r0 * 100) + '%', '對照店 ' + Math.round(cr1 / r0 * 100) + '%') +
+    tile('目標', '<span class="badge ' + (g.ok ? 'ok' : 'no') + '"><span class="ic">' + (g.ok ? '✓' : '✗') + '</span>' + (g.ok ? '達標' : '未達標') + '</span>', esc(g.detail)) +
+    '</div>' +
+    '<div class="card"><h3>累計盈虧（每週）</h3><p class="sub">實線係你間舖；虛線係隔籬唔用 AI 嘅傳統對照店（同規模、跟足你嘅收費同營業時間、做唔切先請人）。已計 AI 建置費同月費。</p>' +
+    '<div class="legend"><span><i style="border-color:var(--series-1)"></i>你（' + esc(STRATS[SB.strat].name) + '）</span><span><i class="dash" style="border-color:var(--series-2)"></i>對照店</span></div>' +
+    '<div class="chart" id="chCum"></div></div>' +
+    '<div class="grid2"><div class="card"><h3>每日客量</h3><p class="sub">堂食加外賣，每週平均。</p><div class="legend"><span><i style="border-color:var(--series-1)"></i>你</span><span><i class="dash" style="border-color:var(--series-2)"></i>對照店</span></div><div class="chart" id="chCust"></div></div>' +
+    '<div class="card"><h3>客人體驗分（0–100）</h3><p class="sub">等候、走客、落錯單、出品、衛生、AI 答錯都會扣分；影響口碑同熟客會唔會走。</p><div class="legend"><span><i style="border-color:var(--series-1)"></i>你</span><span><i class="dash" style="border-color:var(--series-2)"></i>對照店</span></div><div class="chart" id="chExp"></div></div></div>' +
+    '<div class="card"><h3>呢個策略做咗咩</h3><p class="sub">' + esc(STRATS[SB.strat].desc) + '</p><ul class="acts">' + actList(s) + '</ul></div>';
+  var labels = s.hist.map(function (h) { return isoOf(h.day0).slice(5); });
+  var cum = function (hs) { var a = 0, out = []; hs.forEach(function (h, i) { a += h.profit; out.push(a); }); return out; };
+  /* 一次性（AI 建置）要計入累計 */
+  var cumYou = cumWithOneOff(s), cumCtl = cum(c.hist);
+  lineChart($('#chCum'), { labels: labels, fmt: kmoney, zero: true, series: [{ name: '你', color: 'var(--series-1)', values: cumYou }, { name: '對照店', color: 'var(--series-2)', dash: true, values: cumCtl }] });
+  lineChart($('#chCust'), { labels: labels, fmt: function (v) { return Math.round(v) + ' 位'; }, height: 220, series: [{ name: '你', color: 'var(--series-1)', values: s.hist.map(function (h) { return h.cust / 7; }) }, { name: '對照店', color: 'var(--series-2)', dash: true, values: c.hist.map(function (h) { return h.cust / 7; }) }] });
+  lineChart($('#chExp'), { labels: labels, fmt: function (v) { return v.toFixed(0) + ' 分'; }, height: 220, yMin: 0, yMax: 100, series: [{ name: '你', color: 'var(--series-1)', values: s.hist.map(function (h) { return h.exp; }) }, { name: '對照店', color: 'var(--series-2)', dash: true, values: c.hist.map(function (h) { return h.exp; }) }] });
+}
+/* 累計盈虧：每週經營盈虧，再喺該月第一週扣埋一次性收支（AI 建置費） */
+function cumWithOneOff(s) {
+  var a = 0, seen = {};
+  return s.hist.map(function (h) {
+    a += h.profit;
+    if (!seen[h.month]) { seen[h.month] = 1; a += s.months[h.month] ? s.months[h.month].oneOff : 0; }
+    return a;
+  });
+}
+function tile(k, v, d) { return '<div class="tile"><div class="k">' + k + '</div><div class="v num">' + v + '</div><div class="d">' + d + '</div></div>'; }
+function actList(s) {
+  var items = [];
+  if (SB.strat === 'smart') {
+    var plan = SMART_PLAN[s.op] || {};
+    Object.keys(plan).forEach(function (w) { plan[w].forEach(function (x) { items.push([+w, actText(x)]); }); });
+  } else if (SB.strat === 'allL2' || SB.strat === 'allL3') items.push([0, DEPTS.length + ' 個崗位全部上 ' + (SB.strat === 'allL2' ? 'L2' : 'L3') + '，保留人工審核；QR 落單（長者可以照舊叫人）']);
+  else if (SB.strat === 'lean') items.push([0, '全部上 L3、關晒人工審核、強制掃碼落單、有人辭職唔補']);
+  else items.push([0, '乜都唔做：唔用 AI，有人辭職就請返']);
+  s.log.filter(function (l) { return /辭職|違例|吊銷|兩餸飯/.test(l[1]); }).slice(0, 8).forEach(function (l) { items.push([Math.floor(l[0] / 7), l[1]]); });
+  items.sort(function (a, b) { return a[0] - b[0]; });
+  return items.map(function (x) { return '<li><b>第 ' + (x[0] + 1) + ' 週</b>　' + esc(x[1]) + '</li>'; }).join('');
+}
+function actText(x) {
+  if (x[0] === 'ai') return 'AI「' + DEPT[x[1]].name + '」上 L' + x[2] + '（' + KIND_NAME[DEPT[x[1]].kind] + '）';
+  if (x[0] === 'qr') return '落單：' + (x[1] === 'mixed' ? '後生客掃碼、長者照舊人手' : x[1] === 'forced' ? '全部強制掃碼' : '全部人手');
+  if (x[0] === 'ptShift') return x[1] + ' 改返 ' + hm(x[2]) + '–' + hm(x[3]);
+  if (x[0] === 'ownerShift') return '老闆改返 ' + hm(x[1]) + '–' + hm(x[2]) + '（早啲收工）';
+  if (x[0] === 'hirePt') return '請兼職 ' + x[1] + '（' + hm(x[2]) + '–' + hm(x[3]) + '）';
+  if (x[0] === 'noReplace') return '樓面同洗碗有人走唔補（全店最少留 ' + x[2] + ' 人）';
+  return x.join(' ');
+}
+function hm(h) { var m = Math.round((h % 1) * 60); return Math.floor(h) + ':' + (m < 10 ? '0' : '') + m; }
+
+/* ── 每月帳 ── */
+function tabMonth(el) {
+  var r = mainRun(), s = r.s, rows = monthRows(s);
+  var tot = {}; var keys = ['rev', 'food', 'wage', 'rent', 'util', 'plat', 'aifee', 'aierr', 'oneOff', 'profit', 'div'];
+  var line = function (row) {
+    var M = row.M;
+    var v = { rev: M.rev, food: -M.food, wage: -(M.wage + M.mpf), rent: -M.rent, util: -(M.util + M.misc + M.other), plat: -(M.plat + M.pack), aifee: -M.aifee, aierr: -M.aierr, oneOff: M.oneOff, profit: row.profit, div: M.div };
+    keys.forEach(function (k) { tot[k] = (tot[k] || 0) + v[k]; });
+    return '<tr><td>' + row.label + (row.weeks < 4 ? '（不足月）' : '') + '</td>' + keys.map(function (k) { return '<td class="' + (v[k] < 0 && k === 'profit' ? 'neg' : '') + '">' + money(v[k]) + '</td>'; }).join('') + '</tr>';
+  };
+  var body = rows.map(line).join('');
+  el.innerHTML = '<div class="card"><h3>每月盈虧</h3><p class="sub">藍色賺錢、紅色蝕錢。已計 AI 建置費（一次性）同月費；分紅係利潤一半轉入老闆小金庫（唔計入盈虧）。</p>' +
+    '<div class="legend"><span><i class="box" style="background:var(--pos)"></i>賺</span><span><i class="box" style="background:var(--neg)"></i>蝕</span></div><div class="chart" id="chMon"></div></div>' +
+    '<div class="card"><h3>每月帳目</h3><div class="tw"><table class="t"><thead><tr><th>月份</th><th>營業額</th><th>食材</th><th>人工＋強積金</th><th>舖租</th><th>水電煤雜項</th><th>平台佣＋包裝</th><th>AI 月費</th><th>AI 出錯</th><th>一次性</th><th>盈虧</th><th>分紅</th></tr></thead><tbody>' + body +
+    '<tr class="sum"><td>合計</td>' + keys.map(function (k) { return '<td class="' + (tot[k] < 0 && k === 'profit' ? 'neg' : '') + '">' + money(tot[k]) + '</td>'; }).join('') + '</tr></tbody></table></div></div>';
+  barChart($('#chMon'), { items: rows.map(function (x) { return { label: (x.m % 12 + 1) + '月', value: x.profit, tip: x.label + '：' + money(x.profit) + '<br>營業額 ' + money(x.rev) }; }), fmt: kmoney, polarity: true });
+}
+
+/* ── AI 帳單 ── */
+function tabAI(el) {
+  var r = mainRun(), s = r.s, H = s.hist.filter(function (h) { return h.led; });
+  if (SB.strat === 'none' && SB.op !== 'D') { el.innerHTML = '<div class="card"><h3>AI 帳單</h3><p class="sub">「乜都唔做」冇用 AI。揀第二個策略先有帳單。</p></div>'; return; }
+  var last = H.slice(-12), avg = function (f) { return last.reduce(function (a, h) { return a + f(h.led); }, 0) / Math.max(1, last.length); };
+  var wkM = 52 / 12;
+  var tH = avg(function (l) { return l.timeH; }), tC = avg(function (l) { return l.timeCash; }), ea = avg(function (l) { return l.earn; }), cu = avg(function (l) { return l.cut; });
+  var fee = avg(function (l) { return l.fee; }), set = avg(function (l) { return l.setup; }), er = avg(function (l) { return l.err; }), net = avg(function (l) { return l.net; });
+  var nA = avg(function (l) { return l.noAI.ownerH; }), oH = last.reduce(function (a, h) { return a + h.ownerH; }, 0) / Math.max(1, last.length);
+  el.innerHTML = '<div class="card"><h3>AI 帳單（最近 12 週平均，折合每月）</h3><p class="sub">每一組係「同一週、同一班客，冇咗呢組 AI 會點」嘅差別。三組加埋唔一定等於淨效益，因為各組會互相影響。</p>' +
+    '<div class="ledger">' +
+    '<div class="lg"><div class="h">節省時間<span>每週 ' + tH.toFixed(0) + ' 個鐘</span></div><ul><li>折合人工約 ' + money(tH * 95 * wkM) + '／月（<b>慳出嚟嘅鐘唔係現金</b>）</li><li>變成現金嘅部分：' + money(tC * wkM, true) + '／月（做得切多咗客、少咗加班）</li><li>老闆每週工時：' + Math.round(oH) + ' 個鐘（冇 AI ' + Math.round(nA) + ' 個鐘）</li></ul></div>' +
+    '<div class="lg"><div class="h">增加收入<span>' + money(ea * wkM, true) + '／月</span></div><ul><li>自家外賣、熟客會員、社交媒體、時段定價、到會</li><li>已扣食材，未扣月費</li></ul></div>' +
+    '<div class="lg"><div class="h">慳成本<span>' + money(cu * wkM, true) + '／月</span></div><ul><li>損耗、入貨格價、水電煤、新人上手</li></ul></div>' +
+    '</div>' +
+    '<div class="tw" style="margin-top:12px"><table class="t"><tbody>' +
+    '<tr><td>AI 月費</td><td>' + money(-fee * wkM) + '</td></tr>' +
+    '<tr><td>建置費攤分（一年）</td><td>' + money(-set * wkM) + '</td></tr>' +
+    '<tr><td>AI 出錯損失（冇人工審核會多啲）</td><td>' + money(-er * wkM) + '</td></tr>' +
+    '<tr class="sum"><td>淨效益（同一週冇任何 AI 比較）</td><td class="' + (net < 0 ? 'neg' : '') + '">' + money(net * wkM, true) + '／月</td></tr>' +
+    '</tbody></table></div><p class="note">淨效益唔可以全部歸因於 AI：同一間舖、同一班客，只係將 AI 拎走嚟比較。熟客多咗或者少咗嘅長遠效果，睇「概覽」嗰條累計線。</p></div>' +
+    '<div class="card"><h3>每週淨效益</h3><p class="sub">頭幾週係磨合期（效率由一半升到足額），加上建置費攤分，通常係負數。</p><div class="legend"><span><i class="box" style="background:var(--pos)"></i>賺</span><span><i class="box" style="background:var(--neg)"></i>蝕</span></div><div class="chart" id="chNet"></div></div>' +
+    '<div class="card"><h3>部署咗嘅崗位</h3><div class="tw"><table class="t"><thead><tr><th>崗位</th><th class="l">組別</th><th class="l">等級</th><th>月費</th><th class="l">人工把關</th></tr></thead><tbody>' +
+    DEPTS.filter(function (d) { return lvOf(s, d.id) > 0; }).map(function (d) { var l = lvOf(s, d.id), L = d.levels[l - 1]; return '<tr><td>' + d.seal + ' ' + d.name + '</td><td class="l">' + KIND_NAME[d.kind] + '</td><td class="l">L' + l + ' ' + esc(L.title) + '</td><td>' + money(L.fee) + '</td><td class="l">' + esc(L.guard) + '</td></tr>'; }).join('') +
+    '</tbody></table></div></div>';
+  barChart($('#chNet'), { items: H.map(function (h, i) { return { label: (i % 4 === 0 ? isoOf(h.day0).slice(5) : ''), value: h.led.net, tip: isoOf(h.day0) + ' 嗰週<br>淨效益 ' + money(h.led.net) }; }), fmt: kmoney, polarity: true, thin: true });
+}
+
+/* ── 敏感度（龍捲風圖） ── */
+function tabTornado(el) {
+  el.innerHTML = '<div class="card"><h3>敏感度：邊個假設最影響結果？</h3><p class="sub">每個假設各自 −20% 同 +20%，其他唔變，睇 ' + SB.years + ' 年盈虧變幾多。最長嗰條就係最需要真人訪問核實嘅數（見 INTERVIEW.md）。</p>' +
+    '<div class="legend"><span><i class="box" style="background:var(--neg)"></i>假設 −20%</span><span><i class="box" style="background:var(--pos)"></i>假設 +20%</span></div><div class="chart" id="chTor"><p class="note">計緊…</p></div></div>';
+  setTimeout(function () {
+    var base = yearProfit(simOnce(SB.op, SB.strat, SB.seed, 52 * SB.years, SB.tune).s);
+    var rows = TUNE_DEF.map(function (t) {
+      var lo = Object.assign({}, SB.tune), hi = Object.assign({}, SB.tune);
+      lo[t[0]] *= 0.8; hi[t[0]] *= 1.2;
+      return { name: t[1], lo: yearProfit(simOnce(SB.op, SB.strat, SB.seed, 52 * SB.years, lo).s) - base, hi: yearProfit(simOnce(SB.op, SB.strat, SB.seed, 52 * SB.years, hi).s) - base };
+    }).sort(function (a, b) { return (Math.abs(b.hi - b.lo)) - (Math.abs(a.hi - a.lo)); });
+    tornado($('#chTor'), rows, base);
+  }, 30);
+}
+
+/* ── 蒙地卡羅 ── */
+function tabMC(el) {
+  var N = 100;
+  el.innerHTML = '<div class="card"><h3>蒙地卡羅：跑 ' + N + ' 次，結果幾分散？</h3><p class="sub">每次隨機事件（打風、巡查、辭職、雪櫃壞、客量起跌）唔同。同時跑「乜都唔做」做比較。</p><div id="mcOut"><p class="note">計緊… <span id="mcP">0</span>/' + N + '</p></div></div>';
+  var res = { cur: [], none: [], goal: 0, goalN: 0, bk: 0, bkN: 0 }, i = 0;
+  function chunk() {
+    for (var k = 0; k < 5 && i < N; k++, i++) {
+      var a = simOnce(SB.op, SB.strat, 1000 + i, 52 * SB.years, SB.tune).s;
+      res.cur.push(yearProfit(a)); if (checkGoal(a).ok) res.goal++; if (a.bankrupt) res.bk++;
+      if (SB.strat !== 'none') { var b = simOnce(SB.op, 'none', 1000 + i, 52 * SB.years, SB.tune).s; res.none.push(yearProfit(b)); if (checkGoal(b).ok) res.goalN++; if (b.bankrupt) res.bkN++; }
+    }
+    var p = $('#mcP'); if (p) p.textContent = i;
+    if (i < N) setTimeout(chunk, 0); else mcDraw(res, N);
+  }
+  setTimeout(chunk, 20);
+}
+function pct(a, q) { var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; }
+function mcDraw(res, N) {
+  var out = $('#mcOut'); if (!out) return;
+  var row = function (name, a, g, bk) { return '<tr><td>' + name + '</td><td>' + money(pct(a, 0.1)) + '</td><td>' + money(pct(a, 0.5)) + '</td><td>' + money(pct(a, 0.9)) + '</td><td>' + Math.round(g / N * 100) + '%</td><td>' + Math.round(bk / N * 100) + '%</td></tr>'; };
+  out.innerHTML = '<div class="legend"><span><i class="box" style="background:var(--series-1)"></i>' + esc(STRATS[SB.strat].name) + '</span>' + (res.none.length ? '<span><i class="box" style="background:var(--series-2)"></i>乜都唔做</span>' : '') + '</div><div class="chart" id="chMC"></div>' +
+    '<div class="tw"><table class="t"><thead><tr><th>策略</th><th>差（第 10 百分位）</th><th>中位數</th><th>好（第 90 百分位）</th><th>達標機會</th><th>破產機會</th></tr></thead><tbody>' +
+    row(esc(STRATS[SB.strat].name), res.cur, res.goal, res.bk) + (res.none.length ? row('乜都唔做', res.none, res.goalN, res.bkN) : '') + '</tbody></table></div>';
+  histogram($('#chMC'), [{ name: STRATS[SB.strat].name, color: 'var(--series-1)', values: res.cur }].concat(res.none.length ? [{ name: '乜都唔做', color: 'var(--series-2)', values: res.none }] : []));
+}
+
+/* ── 策略比較 ── */
+function tabCmp(el) {
+  var N = 12, ks = SB.op === 'D' ? ['none'] : Object.keys(STRATS);
+  el.innerHTML = '<div class="card"><h3>商業模式比較</h3><p class="sub">同一間舖、' + N + ' 個隨機種子平均。「全部上 L3」唔一定最抵：月費、磨合期同出錯都要計。</p><div id="cmpOut"><p class="note">計緊…</p></div></div>';
+  setTimeout(function () {
+    var rows = ks.map(function (k) {
+      var p = [], oh = [], rg = [], ex = [], g = 0;
+      for (var i = 0; i < N; i++) {
+        var s = simOnce(SB.op, k, 500 + i, 52 * SB.years, SB.tune).s;
+        p.push(yearProfit(s)); if (checkGoal(s).ok) g++;
+        var h = s.hist.slice(-8); oh.push(h.reduce(function (a, x) { return a + x.ownerH; }, 0) / h.length); ex.push(h.reduce(function (a, x) { return a + x.exp; }, 0) / h.length);
+        var r0 = 0, r1 = 0; for (var q in s.regs0) { r0 += s.regs0[q]; r1 += s.regs[q]; } rg.push(r1 / r0);
+      }
+      var av = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+      return { k: k, p: av(p), oh: av(oh), rg: av(rg), ex: av(ex), g: g };
+    });
+    $('#cmpOut').innerHTML = '<div class="chart" id="chCmp"></div><div class="tw"><table class="t"><thead><tr><th>策略</th><th>平均盈虧</th><th>老闆每週工時</th><th>熟客留存</th><th>體驗分</th><th>達標</th></tr></thead><tbody>' +
+      rows.map(function (x) { return '<tr><td>' + esc(STRATS[x.k].name) + '</td><td class="' + (x.p < 0 ? 'neg' : '') + '">' + money(x.p) + '</td><td>' + Math.round(x.oh) + ' 個鐘</td><td>' + Math.round(x.rg * 100) + '%</td><td>' + x.ex.toFixed(0) + '</td><td>' + x.g + '/' + N + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    barChart($('#chCmp'), { items: rows.map(function (x) { return { label: STRATS[x.k].name, value: x.p, tip: STRATS[x.k].name + '<br>平均盈虧 ' + money(x.p) + '<br>' + esc(STRATS[x.k].desc), showVal: true }; }), fmt: kmoney, polarity: true });
+  }, 30);
+}
+
+/* ── 回本比較：AI、裝修、人手放埋一齊比（幾個隨機種子平均） ── */
+function tabPay(el) {
+  var N = 6, W = 26;
+  el.innerHTML = '<div class="card"><h3>邊樣最快回本？</h3><p class="sub">由開局第 2 週起，逐個做法試行 ' + W + ' 週，同「乜都唔做」比較（' + N + ' 個隨機種子平均）。已扣 AI 月費、人工、電費；AI 要幾週上線同磨合。全部係示範估算。</p><div id="payOut"><p class="sub">計緊……</p></div></div>';
+  setTimeout(function () {
+    var acc = {};
+    for (var i = 0; i < N; i++) {
+      var s0 = newShop(SB.op, 900 + i); shopStep(s0);
+      paybackRun(s0, W).forEach(function (x) { var a = acc[x.id] || (acc[x.id] = { x: x, gain: 0, lost: 0, n: 0 }); a.gain += x.gain; a.lost += x.lostDiff; a.n++; });
+    }
+    var rows = Object.keys(acc).map(function (k) { var a = acc[k], g = a.gain / a.n; return { name: a.x.name, short: a.x.short || a.x.name, grp: a.x.grp, note: a.x.note, cost: a.x.cost, gain: g, lost: a.lost / a.n, net: g * W - a.x.cost, pb: g > 0 ? (a.x.cost ? a.x.cost / g : 0) : null }; })
+      .sort(function (a, b) { return b.net - a.net; });
+    $('#payOut').innerHTML = '<div class="chart" id="chPay"></div><div class="tw"><table class="t"><thead><tr><th>做法</th><th>類別</th><th>建置費</th><th>每週多賺</th><th>回本</th><th>' + W + ' 週淨賺</th><th>走客每週</th></tr></thead><tbody>' +
+      rows.map(function (x) { return '<tr><td>' + esc(x.name) + '<br><span style="font-size:12px;color:var(--text-secondary)">' + esc(x.note) + '</span></td><td>' + x.grp + '</td><td>' + (x.cost ? money(x.cost) : '冇') + '</td><td class="' + (x.gain < 0 ? 'neg' : '') + '">' + money(x.gain) + '</td><td>' + (x.pb == null ? '唔回本' : x.cost ? Math.ceil(x.pb) + ' 週' : '即時') + '</td><td class="' + (x.net < 0 ? 'neg' : '') + '">' + money(x.net) + '</td><td>' + (x.lost > 0 ? '+' : '') + x.lost.toFixed(0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p style="font-size:13px;color:var(--text-secondary)">讀法：AI 唔一定最抵，要睇間舖卡喺邊度。人手類冇建置費，但每週人工高過多做到嘅生意就唔抵。</p>';
+    barChart($('#chPay'), { items: rows.map(function (x) { return { label: x.short, value: x.net, tip: x.name + '<br>' + W + ' 週淨賺 ' + money(x.net) + '<br>回本 ' + (x.pb == null ? '唔回本' : Math.ceil(x.pb) + ' 週'), showVal: true }; }), fmt: kmoney, polarity: true });
+  }, 30);
+}
+
+/* ── 數據來源 ── */
+function tabSrc(el) {
+  var L = [
+    ['港式茶餐廳數目', '約 2,340 間（2025），比 2018 年少 7%', '立法會秘書處研究報告（2026）'],
+    ['中式餐館收益', '2026 年首季比 2018 年同期少 27.9%', '立法會秘書處研究報告（2026）'],
+    ['食材成本率', '2025 全年食肆購貨約佔收益 32%；遊戲用 30.5% 再加損耗', '政府統計處（2026-02，臨時數字）'],
+    ['最低工資', '每小時 $43.1（2026-05-01 起）', '勞工處'],
+    ['強積金', '僱主 5%，每月上限 $1,500', '強積金計劃管理局'],
+    ['法定假日', '2026 年起 15 日；2027 年公眾假期已刊憲', '勞工處、政府一站通'],
+    ['外勞', '2026-06-16 起餐飲出品部、樓面部按 3:1；六星期本地招聘', '勞工處'],
+    ['外賣平台抽佣', '送餐約 25–30%（遊戲用 28%）', '星島（2026-09，按商戶所述）'],
+    ['違例記分', '12 個月內 15 分停牌 7 日；再滿 14 日；第三次取消', '立法會文件'],
+    ['兩餸飯', '2025 年中 642 間，「執 10 開 16」', 'HK01（2025）'],
+    ['數碼化資助', '每間最高 $5 萬、1:1 配對（遊戲第一版未計）', '立法會答覆（2026-07）'],
+    ['長者用手機', '60 歲以上約 208 萬人有智能手機（91.1%）；65 歲以上用互聯網由 2018 年約 56% 升到 2022 年約 82%', '星島引統計處（2025-11）、立法會文件（2024-06）'],
+    ['社交平台年齡', 'Instagram 用戶 25–34 歲最多（約 36%）；Threads 以 18–34 歲最常用；18–24 歲偏好 Instagram', 'NapoleonCat（2025）、OMG 調查（2025 Q1）、中大傳播研究中心（2025）'],
+    ['小紅書帶遊客', '內地網民喺小紅書推介嘅冰室同茶記經常爆場，長假期排長龍', 'HK01（2023、2025）'],
+    ['遊客睇唔明術語', '有內地客喺小紅書講睇唔明「走菜」「鴛走」等茶記術語，叫錯嘢', '星島（2024）']
+  ];
+  el.innerHTML = '<div class="card"><h3>有來源嘅數字</h3><div class="tw"><table class="t"><thead><tr><th>項目</th><th>數字</th><th>來源</th></tr></thead><tbody>' + L.map(function (x) { return '<tr><td>' + x[0] + '</td><td style="text-align:left;white-space:normal">' + x[1] + '</td><td style="text-align:left">' + x[2] + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
+    '<div class="card"><h3>示範估算（未經業界核實）</h3><ul class="src">' +
+    '<li><b>客量同平均消費</b>：按開局設定嘅熟客同過路客計，見 docs/GAME_DATA.md。</li>' +
+    '<li><b>每位客要幾多分鐘</b>：廚房 0.9–2.0、水吧約 0.7、樓面約 2.2（落單 1.0）、洗碗 0.8。</li>' +
+    '<li><b>AI 效果</b>：QR 落單令願意掃碼嘅客落單時間由 1.0 減到 0.45 分鐘；長者大部分唔掃碼。損耗 7% → 5.6%（L2）。全部見 src/p_engine.js 嘅 FX 表。</li>' +
+    '<li><b>AI 費用</b>：每個崗位每級嘅建置費同月費係參考市面同類產品嘅估算。</li>' +
+    '<li><b>客群反應</b>：宣傳、優惠、AI 社交媒體同服務升級對每類客嘅效果（過路客、嚟嘅次數、每位消費、肯等幾耐、流失）全部係示範估算，方向跟上面來源；見 src/p_segs.js。</li>' +
+    '<li><b>熟客流失</b>：每週基本 0.4%，體驗分低過 62 分會加；兩餸飯開咗之後長者、上班族、工人再加。</li>' +
+    '<li><b>天氣同事件</b>：六至十月每週約 5% 機會打風停業一日；食環署每週約 10% 機會巡查。</li>' +
+    '</ul></div>';
+}
+
+/* ── 圖表（SVG） ── */
+var TIP;
+function tipShow(html, ev) { if (!TIP) { TIP = document.createElement('div'); TIP.className = 'tip'; document.body.appendChild(TIP); } TIP.innerHTML = html; TIP.style.display = 'block'; var x = ev.clientX + 14, y = ev.clientY + 14; if (x + 290 > innerWidth) x = ev.clientX - 290; TIP.style.left = x + 'px'; TIP.style.top = y + 'px'; }
+function tipHide() { if (TIP) TIP.style.display = 'none'; }
+function niceTicks(lo, hi, n) {
+  var span = hi - lo || 1, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step;
+  if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2;
+  var t = [], v = Math.ceil(lo / step) * step; for (; v <= hi + 1e-9; v += step) t.push(v); return t;
+}
+function lineChart(el, o) {
+  el._draw = function () { lineChart(el, o); };
+  var W = Math.max(300, el.clientWidth || 760), Hh = o.height || 300, L = 64, R = 70, T = 10, B = 28;
+  var all = []; o.series.forEach(function (s) { all = all.concat(s.values); });
+  var lo = o.yMin != null ? o.yMin : Math.min.apply(0, all), hi = o.yMax != null ? o.yMax : Math.max.apply(0, all);
+  if (o.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi === lo) hi = lo + 1;
+  var pad = (hi - lo) * 0.06; if (o.yMin == null) lo -= pad; if (o.yMax == null) hi += pad;
+  var n = o.labels.length, X = function (i) { return L + (W - L - R) * (n <= 1 ? 0 : i / (n - 1)); }, Y = function (v) { return T + (Hh - T - B) * (1 - (v - lo) / (hi - lo)); };
+  var g = '';
+  niceTicks(lo, hi, 4).forEach(function (t) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="var(--grid)"/><text x="' + (L - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end" font-size="11" fill="var(--text-secondary)">' + o.fmt(t) + '</text>'; });
+  if (o.zero && lo < 0) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--axis)"/>';
+  var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 56))));
+  o.labels.forEach(function (lb, i) { if (i % every === 0) g += '<text x="' + X(i) + '" y="' + (Hh - 8) + '" text-anchor="middle" font-size="11" fill="var(--text-secondary)">' + lb + '</text>'; });
+  var ends = [];
+  o.series.forEach(function (s) {
+    var d = s.values.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join('');
+    g += '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"' + (s.dash ? ' stroke-dasharray="6 4"' : '') + '/>';
+    var li = s.values.length - 1; ends.push({ y: Y(s.values[li]), x: X(li), s: s, v: s.values[li] });
+  });
+  /* 直接標籤（線尾），避免重疊 */
+  ends.sort(function (a, b) { return a.y - b.y; });
+  for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 30) ends[k].y = ends[k - 1].y + 30;
+  ends.forEach(function (e) { g += '<circle cx="' + e.x + '" cy="' + Y(e.v) + '" r="4" fill="' + e.s.color + '" stroke="var(--surface-1)" stroke-width="2"/><text x="' + (e.x + 8) + '" y="' + (e.y + 4) + '" font-size="11" fill="var(--text-primary)">' + e.s.name + '</text><text x="' + (e.x + 8) + '" y="' + (e.y + 17) + '" font-size="11" fill="var(--text-secondary)">' + o.fmt(e.v) + '</text>'; });
+  g += '<line class="xh" x1="0" x2="0" y1="' + T + '" y2="' + (Hh - B) + '" stroke="var(--axis)" style="display:none"/>';
+  g += '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (Hh - T - B) + '" fill="transparent" class="hit"/>';
+  el.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img">' + g + '</svg>';
+  var svg = el.querySelector('svg'), xh = svg.querySelector('.xh');
+  svg.querySelector('.hit').addEventListener('mousemove', function (ev) {
+    var bb = svg.getBoundingClientRect(), px = (ev.clientX - bb.left) / bb.width * W, i = Math.round((px - L) / (W - L - R) * (n - 1)); i = Math.max(0, Math.min(n - 1, i));
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.style.display = '';
+    tipShow('<b>' + o.labels[i] + '</b>' + o.series.map(function (s) { return '<div class="row"><span><span class="sw" style="background:' + s.color + '"></span>' + s.name + '</span><span class="num">' + (s.values[i] != null ? o.fmt(s.values[i]) : '—') + '</span></div>'; }).join(''), ev);
+  });
+  svg.querySelector('.hit').addEventListener('mouseleave', function () { xh.style.display = 'none'; tipHide(); });
+}
+function barChart(el, o) {
+  el._draw = function () { barChart(el, o); };
+  var W = Math.max(300, el.clientWidth || 760), Hh = o.height || 260, L = 64, R = 12, T = 14, B = 30;
+  var vals = o.items.map(function (x) { return x.value; });
+  var lo = Math.min(0, Math.min.apply(0, vals)), hi = Math.max(0, Math.max.apply(0, vals)); if (hi === lo) hi = lo + 1;
+  var pad = (hi - lo) * 0.08; hi += hi > 0 ? pad : 0; lo -= lo < 0 ? pad : 0;
+  var n = o.items.length, bw = (W - L - R) / n, gap = o.thin ? 2 : Math.min(18, bw * 0.3), Y = function (v) { return T + (Hh - T - B) * (1 - (v - lo) / (hi - lo)); };
+  var g = '';
+  niceTicks(lo, hi, 4).forEach(function (t) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="var(--grid)"/><text x="' + (L - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end" font-size="11" fill="var(--text-secondary)">' + o.fmt(t) + '</text>'; });
+  o.items.forEach(function (x, i) {
+    var x0 = L + i * bw + gap / 2, w = Math.max(1, bw - gap), y0 = Y(0), y1 = Y(x.value), h = Math.abs(y1 - y0), top = Math.min(y0, y1);
+    var col = o.polarity ? (x.value < 0 ? 'var(--neg)' : 'var(--pos)') : 'var(--series-1)', rr = Math.min(4, w / 2, h);
+    /* 4px 圓角喺數據端，貼住零線嗰邊係直角 */
+    var d = x.value >= 0 ? 'M' + x0 + ' ' + y0 + 'V' + (top + rr) + 'Q' + x0 + ' ' + top + ' ' + (x0 + rr) + ' ' + top + 'H' + (x0 + w - rr) + 'Q' + (x0 + w) + ' ' + top + ' ' + (x0 + w) + ' ' + (top + rr) + 'V' + y0 + 'Z'
+      : 'M' + x0 + ' ' + y0 + 'V' + (y1 - rr) + 'Q' + x0 + ' ' + y1 + ' ' + (x0 + rr) + ' ' + y1 + 'H' + (x0 + w - rr) + 'Q' + (x0 + w) + ' ' + y1 + ' ' + (x0 + w) + ' ' + (y1 - rr) + 'V' + y0 + 'Z';
+    g += '<path d="' + d + '" fill="' + col + '"/>';
+    g += '<rect x="' + (L + i * bw) + '" y="' + T + '" width="' + bw + '" height="' + (Hh - T - B) + '" fill="transparent" data-i="' + i + '" class="bh"/>';
+    if (x.label) g += '<text x="' + (x0 + w / 2) + '" y="' + (Hh - 10) + '" text-anchor="middle" font-size="11" fill="var(--text-secondary)">' + esc(x.label) + '</text>';
+    if (x.showVal) g += '<text x="' + (x0 + w / 2) + '" y="' + (x.value >= 0 ? top - 5 : y1 + 14) + '" text-anchor="middle" font-size="11" fill="var(--text-primary)">' + o.fmt(x.value) + '</text>';
+  });
+  g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--axis)"/>';
+  el.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img">' + g + '</svg>';
+  el.querySelectorAll('.bh').forEach(function (r) {
+    r.addEventListener('mousemove', function (ev) { tipShow(o.items[+r.dataset.i].tip || o.fmt(o.items[+r.dataset.i].value), ev); });
+    r.addEventListener('mouseleave', tipHide);
+  });
+}
+function tornado(el, rows, base) {
+  el._draw = function () { tornado(el, rows, base); };
+  var W = Math.max(300, el.clientWidth || 760), rowH = 34, L = 120, R = 90, T = 26, Hh = T + rows.length * rowH + 10;
+  var m = 1; rows.forEach(function (r) { m = Math.max(m, Math.abs(r.lo), Math.abs(r.hi)); });
+  var C = L + (W - L - R) / 2, S = (W - L - R) / 2 / m;
+  var g = '<text x="' + C + '" y="14" text-anchor="middle" font-size="11" fill="var(--text-secondary)">基準 ' + money(base) + '</text><line x1="' + C + '" x2="' + C + '" y1="' + (T - 4) + '" y2="' + (Hh - 6) + '" stroke="var(--axis)"/>';
+  rows.forEach(function (r, i) {
+    var y = T + i * rowH;
+    g += '<text x="' + (L - 10) + '" y="' + (y + 21) + '" text-anchor="end" font-size="12" fill="var(--text-primary)">' + r.name + '</text>';
+    [['lo', 'var(--neg)', '−20%'], ['hi', 'var(--pos)', '+20%']].forEach(function (k, j) {
+      var v = r[k[0]], x0 = Math.min(C, C + v * S), w = Math.max(1, Math.abs(v * S));
+      g += '<rect x="' + x0 + '" y="' + (y + 6 + j * 12) + '" width="' + w + '" height="10" rx="3" fill="' + k[1] + '"><title>' + r.name + ' ' + k[2] + '：' + money(v, true) + '</title></rect>';
+      var tx = v >= 0 ? C + v * S + 6 : C + v * S - 6, anc = v >= 0 ? 'start' : 'end', fill = 'var(--text-secondary)';
+      /* 數字標籤出咗界（撞到左邊名或者右邊），就放入條 bar 入面 */
+      if (v < 0 && tx - 48 < L) { tx = C + v * S + 6; anc = 'start'; fill = '#fff'; }
+      if (v > 0 && tx + 48 > W) { tx = C + v * S - 6; anc = 'end'; fill = '#fff'; }
+      g += '<text x="' + tx + '" y="' + (y + 15 + j * 12) + '" text-anchor="' + anc + '" font-size="10" fill="' + fill + '">' + kmoney(v) + '</text>';
+    });
+  });
+  el.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img">' + g + '</svg>';
+}
+function histogram(el, sets) {
+  el._draw = function () { histogram(el, sets); };
+  var W = Math.max(300, el.clientWidth || 760), Hh = 260, L = 50, R = 12, T = 12, B = 34, nb = 18;
+  var all = []; sets.forEach(function (s) { all = all.concat(s.values); });
+  var lo = Math.min.apply(0, all), hi = Math.max.apply(0, all); if (hi === lo) hi = lo + 1;
+  var bw = (hi - lo) / nb, counts = sets.map(function (s) { var c = new Array(nb).fill(0); s.values.forEach(function (v) { c[Math.min(nb - 1, Math.floor((v - lo) / bw))]++; }); return c; });
+  var mx = Math.max.apply(0, counts.map(function (c) { return Math.max.apply(0, c); }));
+  var cw = (W - L - R) / nb, sub = cw / sets.length, Y = function (v) { return T + (Hh - T - B) * (1 - v / mx); };
+  var g = '';
+  niceTicks(0, mx, 3).forEach(function (t) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + (Y(t) + 4) + '" text-anchor="end" font-size="11" fill="var(--text-secondary)">' + t + '</text>'; });
+  counts.forEach(function (c, si) {
+    c.forEach(function (v, i) {
+      if (!v) return; var x = L + i * cw + si * sub + 1, w = sub - 2, y = Y(v);
+      g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (Y(0) - y) + '" rx="3" fill="' + sets[si].color + '"><title>' + sets[si].name + '：' + kmoney(lo + i * bw) + ' 至 ' + kmoney(lo + (i + 1) * bw) + '，' + v + ' 次</title></rect>';
+    });
+  });
+  for (var i = 0; i <= nb; i += 3) g += '<text x="' + (L + i * cw) + '" y="' + (Hh - 12) + '" text-anchor="middle" font-size="11" fill="var(--text-secondary)">' + kmoney(lo + i * bw) + '</text>';
+  if (lo < 0 && hi > 0) { var zx = L + (0 - lo) / (hi - lo) * (W - L - R); g += '<line x1="' + zx + '" x2="' + zx + '" y1="' + T + '" y2="' + (Hh - B) + '" stroke="var(--axis)" stroke-dasharray="3 3"/><text x="' + (zx + 4) + '" y="' + (T + 10) + '" font-size="11" fill="var(--text-secondary)">$0</text>'; }
+  g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--axis)"/>';
+  el.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img">' + g + '</svg>';
+}
+
+/* ── 事件 ── */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var a = b.dataset.act, v = b.dataset.v;
+  if (a === 'sbOp') { SB.op = v; if (v === 'D') SB.strat = 'none'; else if (SB.strat === 'none' && SB.lastStrat) SB.strat = SB.lastStrat; sbRender(); }
+  else if (a === 'sbYears') { SB.years = +v; sbRender(); }
+  else if (a === 'sbTab') { SB.tab = v; sbRender(); }
+  else if (a === 'sbTheme') { var cur = document.documentElement.getAttribute('data-theme'); var dark = cur ? cur === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches; document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark'); try { localStorage.setItem('cct-theme', dark ? 'light' : 'dark'); } catch (er) {} sbBody(); }
+  else if (a === 'sbTuneReset') { TUNE_DEF.forEach(function (t) { SB.tune[t[0]] = 1; }); SB.tuneOpen = true; sbRender(); }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.dataset.in === 'strat') { SB.strat = t.value; SB.lastStrat = t.value; sbRender(); }
+  else if (t.dataset.in === 'seed') { SB.seed = Math.max(1, Math.min(9999, +t.value || 1)); sbRender(); }
+  else if (t.dataset.tune) { SB.tune[t.dataset.tune] = +t.value; SB.tuneOpen = true; sbRender(); }
+});
+document.addEventListener('input', function (e) {
+  var t = e.target; if (t.dataset.tune) { var o = t.parentNode.querySelector('output'); if (o) o.textContent = '×' + (+t.value).toFixed(2); }
+});
+var _rsz;
+window.addEventListener('resize', function () { clearTimeout(_rsz); _rsz = setTimeout(function () { document.querySelectorAll('.chart').forEach(function (c) { if (c._draw) c._draw(); }); }, 120); });
+function sbBoot() {
+  try { var th = localStorage.getItem('cct-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (er) {}
+  sbRender();
+}
+
+sbBoot();</script></body></html>
