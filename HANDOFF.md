@@ -113,7 +113,10 @@
 ## 4. 檔案
 見 `docs/ARCHITECTURE.md`。輸出：`dist/sandbox.html`（Artifact）、`dist/sandbox_standalone.html`（瀏覽器）。
 
-沙盒 Artifact：slug `944c0a5f-d4be-4e11-b8d7-bec3d4f10ebb`（https://claude.ai/artifact/KK7kDMG9ZEoXuUpnQqmmaJ），每版用同一個 slug 更新。
+（2026-12-14 起用新 Artifact：舊 slug 唔喺而家個 claude.ai 帳戶）
+沙盒 Artifact（新）：slug `a83c8076-d736-493c-b5aa-0038f6d42846`（https://claude.ai/artifact/MmvZ2hTfnkDueA36ppjt9j）。
+遊戲 Artifact（新）：slug `61d8ba9c-3ba2-4220-936a-cda589043892`（https://claude.ai/artifact/D5nafcZ7jh6kDdUSe8gKxm），publish_files，as `index.html`，path `dist/standalone.html`。
+舊沙盒 Artifact：slug `944c0a5f-d4be-4e11-b8d7-bec3d4f10ebb`（https://claude.ai/artifact/KK7kDMG9ZEoXuUpnQqmmaJ），每版用同一個 slug 更新。
 遊戲 Artifact：slug `b2af0d7f-9dec-4ca6-ab23-630243fccc0d`（https://claude.ai/artifact/P4kSXRLxfHRU2bRcq4CxRz），每版用同一個 slug 更新（publish_files，as `index.html`，path `dist/standalone.html`）。
 
 ## 5. 想改咩去邊度

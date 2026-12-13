@@ -24,6 +24,12 @@ def check_comments(js, name):
         if re.search(r';\s*//(?!/)', line) and 'http' not in line:
             raise SystemExit('%s 第 %d 行：一行 code 中間有 // 註解，請改用 /* */' % (name, i + 1))
 
+# Artifact 搜尋描述（claude:search）：講頁面係乜、玩家做乜、樣子
+SEARCH = {
+    'game': '香港茶餐廳 3D 經營模擬遊戲：排班、定價、部署 AI 崗位，同一間唔用 AI 嘅傳統茶記比較盈虧。方塊風人物、唐樓街景、深色玻璃介面，有示範模式、崗位診斷同落雨天氣。類似經營模擬、餐廳大亨類遊戲。',
+    'sandbox': '茶餐廳 AI 經營沙盒模擬器：唔使玩遊戲，直接試 12 個月現金、敏感度、蒙地卡羅同回本比較。深色圖表介面，屬試算表式商業模擬工具。',
+}
+
 def build(mods, title, boot, body='<div class="sb" id="sb"></div>', head='', bodycls=''):
     css = '\n'.join(read(c, 'css') for c in CSS)
     parts = []
@@ -31,8 +37,9 @@ def build(mods, title, boot, body='<div class="sb" id="sb"></div>', head='', bod
         if not os.path.exists(os.path.join(SRC, m + '.js')): continue
         js = read(m, 'js'); check_comments(js, m); parts.append('/* ==== %s ==== */\n%s' % (m, js))
     js = '\n'.join(parts)
+    desc = SEARCH.get(bodycls or 'sandbox', '')
     html = ('<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>%s</title><style>%s</style>%s</head><body class="%s">%s<script>%s\n%s</script></body></html>') % (title, css, head, bodycls, body, js, boot)
+            '<title>%s</title><meta name="claude:search" content="%s"><style>%s</style>%s</head><body class="%s">%s<script>%s\n%s</script></body></html>') % (title, desc, css, head, bodycls, body, js, boot)
     return html
 
 def main():
