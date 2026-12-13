@@ -71,7 +71,7 @@ function kpi(k, v, d, cls, go, dlt, tip) {
 }
 function monthEstimate(s, wk) {
   if (!wk) return 0; var M = s.months[wk.month]; if (!M) return 0;
-  var w = M.weeks || 1; return (M.profit + M.oneOff) / w * (52 / 12);
+  var w = M.weeks || 1; return M.profit / w * (52 / 12) + M.oneOff; /* v0.16：一次性收支照計一次，唔好按週數放大 */
 }
 /* 左下工時：行政攤入老闆同部長；每人本週已排／可做時數 */
 function renderLabor() {

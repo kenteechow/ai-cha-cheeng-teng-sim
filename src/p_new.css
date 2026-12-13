@@ -531,3 +531,22 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .recb[hidden] { display: none; }
 .filmsub { flex: 1; min-width: 200px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; }
 .set-row .chk { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+
+/* ── v0.16 現實感 ── */
+.osteps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+.ostep { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border-left: 4px solid var(--cash-in); font-size: 12.5px; }
+.ostep.a { border-left-color: var(--series-1); }
+.ostep.slow { outline: 2px solid var(--accent); }
+.ostep .ow { font-weight: 700; font-size: 12px; }
+.ostep.h .ow { color: var(--cash-in); } .ostep.a .ow { color: var(--series-1); }
+.card.sev { margin-top: 8px; border-left: 4px solid var(--cash-out); }
+.fcsvg { width: 100%; height: auto; display: block; }
+.fcsvg text { font-size: 11px; fill: var(--text-secondary); }
+.fcsvg polyline { fill: none; stroke-width: 2.4; }
+.fcsvg .lo { stroke: var(--cash-out); stroke-dasharray: 6 4; } .fcsvg .mid { stroke: var(--series-1); } .fcsvg .hi { stroke: var(--cash-in); stroke-dasharray: 2 3; }
+.fcsvg .zero { stroke: var(--cash-out); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .8; } .fcsvg .zt { fill: var(--cash-out); }
+.fclg { display: flex; gap: 14px; font-size: 12px; margin-top: 4px; }
+.fclg span::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; }
+.fclg .lo::before { background: var(--cash-out); } .fclg .mid::before { background: var(--series-1); } .fclg .hi::before { background: var(--cash-in); }
+.fca { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.fca > div { display: flex; flex-direction: column; gap: 2px; }

@@ -38,6 +38,7 @@ python3 tests/game_smoke.py                              # 其餘見 docs/BALANC
 | 返回、相關、待處理、名連結、搵功能 | `openPanel`、`panelBack`、`PANEL_REL`（`p_ui.js`）；`todoItems`、`linkNames`、`openFind`、`openKeys`（`p_ux.js`） |
 | 存檔位、新手任務 | `slotKey`、`loadSlot`、`saveGame`（`p_game.js`）；`slotsHTML`、`TUT`、`tutTick`（`p_save.js`） |
 | hoslab 服務展示 | `HOS_SVC`、`CTA`、`customStart`、`diagStart`、`cardDraw`、`maintHTML`、`CH3`、`openBrand`（`p_hos.js`）；QR `p_qr.js` |
+| AI 模型、單據流、遣散費、保險、財務預測 | `modelHTML`、`orderSteps`、`severance`、`claimPay`、`fcData`（`p_real.js`） |
 | 拍片工具 | `filmToggle`、`filmStart`、`filmOverlay`（`p_film.js`） |
 | AI 維護同模型（引擎） | `AI_MAINT`、`AI_MODEL`、`aiDrift`、`aiQual`、`aiCount`（`p_engine.js`） |
 | 每週保本 | `weekBase`、`renderGoal`（`p_ui.js`） |

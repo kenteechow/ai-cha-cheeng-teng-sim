@@ -38,3 +38,6 @@
 25. 呢部機冇 GPU：Playwright 預設等候時間係 120 秒（`PW_TIMEOUT`）；全套同時跑會慢，單獨重跑失敗嗰個。
 26. 錄片靠包住 `render3D`：每幀 render 完即刻 `drawImage` WebGL canvas。唔好將畫 2D 嘅步驟移去 `requestAnimationFrame` 另一個 callback，否則會錄到黑畫面（冇 `preserveDrawingBuffer`）。
 27. 拍片模式嘅鍵盤處理喺 `window` 捕獲階段（`p_film.js`），要喺其他鍵盤處理之前攔截 Esc；加新快捷鍵唔好再用 H。
+28. 「本月盈虧（預計）」＝經營盈虧按週數推一個月 ＋ 一次性收支（只計一次）。唔好再將 `oneOff` 放入按比例嗰部分。
+29. 辭退彈窗由 `p_real.js` 包住：佢暫時換 `showModal`，喺原本彈窗加遣散費同改「確定辭退」掣。改 `p_plan.js` 嘅 `ACT.fire` 時，掣名「確定辭退」同第一個 `</p>` 要保留。
+30. 新事件可以喺後載模組 `EVENTS.push(...)`；`when`、`vars`（最少三個版本）、`ai`、`choices` 照舊格式。

@@ -228,7 +228,7 @@ function shopStep(s) {
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
 
   var r = {
-    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc),
+    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */,
     aifee: aiFeeWeek(s), aierr: 0, cust: 0, dine: 0, take: 0, lost: 0, demand: 0, slot: {}, bottle: {}, uMax: 0, wait: 0,
     needMin: { K: 0, B: 0, F: 0, D: 0 }, adminH: 0, ownerH: 0, otH: 0, errs: 0, segServed: {}, segLost: {}, regsLost: 0, regsSaved: 0, regsNew: 0,
     platOrders: 0, ownOrders: 0, corpOrders: 0, closed: 0, notes: [], days: []

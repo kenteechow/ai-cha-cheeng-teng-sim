@@ -1,0 +1,85 @@
+"""v0.16：AI 模型（自建買機一次）、每張單工時、遣散費（《僱傭條例》）、公眾責任保險同事故申索、財務預測 26 週同建議。"""
+import sys, os, time
+sys.path.insert(0, os.path.dirname(__file__))
+from game_smoke_lib import open_game, shot
+from playwright.sync_api import sync_playwright
+fails = []
+def ok(c, m):
+    if not c: fails.append(m)
+SMALL = """() => [...document.querySelectorAll('#panel .pbody *')].filter(e => e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length"""
+FIT = "() => { var p = document.getElementById('panel').getBoundingClientRect(), b = document.querySelector('#panel .pbody'); return p.right <= innerWidth + 1 && p.bottom <= innerHeight + 1 && b.scrollWidth <= b.clientWidth + 2; }"
+with sync_playwright() as p:
+    for W, H in [(1440, 900), (1100, 680)]:
+        b, pg = open_game(p, W, H)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.evaluate('() => { startGame("B"); var k = 0; while (G.modal && k++ < 5) nextModal(); NOPOP = true; G.noRandEv = true; G.paused = true; G.s.ai.ord = { lv: 3, prev: 3, since: G.s.week - 10 }; G.s.ai.kds = { lv: 2, prev: 2, since: G.s.week - 10 }; }')
+        # AI 模型：自建買機一次
+        pg.evaluate('() => openPanel("ai", "maint")'); time.sleep(0.3)
+        ok(pg.locator('#panel .segp').count() == 2, f'{W} 維護頁冇模型分段掣')
+        c0 = pg.evaluate('() => G.s.cash'); m0 = pg.evaluate('() => monthEstimate(G.s, G.wk)')
+        pg.evaluate('() => { NOPOP = false; }')
+        pg.click('#panel .segp button[data-v=self]'); time.sleep(0.3)
+        ok('買機' in pg.locator('#modalWrap').inner_text(), f'{W} 自建冇提買機')
+        pg.locator('#modalWrap .mf .btn.pri').click(); time.sleep(0.3)
+        pg.evaluate('() => { NOPOP = true; }')
+        dm = m0 - pg.evaluate('() => monthEstimate(G.s, G.wk)')
+        ok(abs(dm - 22000) < 1, f'{W} 本月預計將一次性支出放大咗 {dm}')
+        ok(pg.evaluate('() => G.s.aiModel') == 'self' and c0 - pg.evaluate('() => G.s.cash') == 22000, f'{W} 自建冇扣買機費')
+        pg.click('#panel .segp button[data-v=cheap]'); time.sleep(0.2); pg.click('#panel .segp button[data-v=self]'); time.sleep(0.3)
+        ok(pg.evaluate('() => G.s.aiModel') == 'self' and c0 - pg.evaluate('() => G.s.cash') == 22000, f'{W} 轉返自建再收買機費')
+        fees = pg.evaluate('() => ["cloud", "cheap", "self"].map(v => modelFee(G.s, v))')
+        ok(fees[0] > fees[1] > 0 and fees[2] < fees[0], f'{W} 模型月費次序唔啱 {fees}')
+        if W == 1440: shot(pg, 'v016_model')
+        pg.evaluate('() => { G.s.aiModel = "cloud"; }')
+        # 每張單工時
+        pg.evaluate('() => openPanel("biz", "order")'); time.sleep(0.3)
+        ok(pg.locator('#panel .ostep').count() == 10, f'{W} 單據流步數唔啱')
+        ok(pg.locator('#panel .ostep.a').count() >= 2 and pg.locator('#panel .ostep.slow').count() >= 1, f'{W} 單據流冇分人／AI 或者冇框最耗時')
+        o = pg.evaluate('() => { var O = orderSteps(G.s); return [O.dine[0].now, O.dine[0].base, O.dine[0].w[0]]; }')
+        ok(o[0] < o[1] and 'AI' in o[2], f'{W} 語音落單冇慳時間 {o}')
+        ok(pg.evaluate(SMALL) == 0 and pg.evaluate(FIT), f'{W} 單據流頁出界或者有細捲動區')
+        if W == 1440: shot(pg, 'v016_order')
+        # 遣散費：揀年資最長嘅非老闆、非祥哥員工
+        pid = pg.evaluate('() => { var L = G.s.staff.filter(p => p.role !== "owner" && !p.master && p.wage).sort((a, b) => svcYears(G.s, b) - svcYears(G.s, a)); return L[0].id; }')
+        S = pg.evaluate(f'() => severance(G.s, staffBy({pid}))')
+        ok(S['yrs'] >= 2 and S['sp'] > 0, f'{W} 揀咗嘅員工冇遣散費 {S}')
+        exp = min(390000, min(S['notice'] * 2 / 3, 15000) * S['yrs'])
+        ok(abs(S['sp'] - exp) <= 1, f'{W} 遣散費計錯 {S} {exp}')
+        pg.evaluate(f'() => {{ NOPOP = false; ACT.fire({{ dataset: {{ v: {pid} }} }}); }}'); time.sleep(0.3)
+        t = pg.locator('#modalWrap').inner_text()
+        ok('遣散費' in t and '僱傭條例' in t, f'{W} 辭退彈窗冇講遣散費')
+        if W == 1440: shot(pg, 'v016_fire')
+        c1 = pg.evaluate('() => G.s.cash')
+        pg.locator('#modalWrap .mf .btn', has_text='確定辭退').click(); time.sleep(0.3)
+        ok(abs(c1 - pg.evaluate('() => G.s.cash') - S['total']) <= 1, f'{W} 辭退扣錢唔啱 {c1 - pg.evaluate("() => G.s.cash")} vs {S["total"]}')
+        ok(pg.evaluate(f'() => !staffBy({pid})'), f'{W} 辭退咗人仲喺度')
+        pg.evaluate('() => { NOPOP = true; var k = 0; while (G.modal && k++ < 5) nextModal(); }')
+        # 新請嘅人年資由 0 計
+        y = pg.evaluate('() => { var p = { id: 999, name: "測試新人", role: "floor", wage: 17000 }; G.s.staff.push(p); var _o = G.s.yrsInit; onWeekStart(); var r = [p.yrs0, p.joinW === G.s.week, severance(G.s, p).sp]; G.s.staff.pop(); return r; }')
+        ok(y[0] == 0 and y[1] and y[2] == 0, f'{W} 新人年資唔係由 0 計 {y}')
+        # 保險
+        pg.evaluate('() => openPanel("fin", "ins")'); time.sleep(0.3)
+        ok('強制' in pg.locator('#panel .pbody').inner_text(), f'{W} 保險頁冇講僱員補償強制')
+        pg.click('#panel .segp button[data-v=basic]'); time.sleep(0.2)
+        ok(pg.evaluate('() => G.s.insM') == 380, f'{W} 買保險冇保費')
+        m = pg.evaluate('() => { var x = cloneJ(G.s); x.cf = false; var a = shopStep(x).misc; x = cloneJ(G.s); x.cf = false; x.insM = 0; return a - shopStep(x).misc; }')
+        ok(abs(m - 380 * 12 / 52) < 0.5, f'{W} 保費冇入雜費 {m}')
+        ev = pg.evaluate('''() => { var e = EVENTS.filter(x => x.id === "slip")[0]; var c = G.s.cash; var r = e.choices[0].fn(G.s); return [r, c - G.s.cash, G.s.insUp, G.s.claims.length, G.s.insM]; }''')
+        ok('保險賠' in ev[0] and ev[1] == 5000 and ev[2] and ev[3] == 1 and ev[4] == 456, f'{W} 有保險申索唔啱 {ev}')
+        ev2 = pg.evaluate('''() => { G.s.plIns = "none"; var e = EVENTS.filter(x => x.id === "slip")[0]; var c = G.s.cash; var r = e.choices[0].fn(G.s); return [r, c - G.s.cash]; }''')
+        ok('冇公眾責任保險' in ev2[0] and ev2[1] >= 20000, f'{W} 冇保險申索唔啱 {ev2}')
+        pg.evaluate('() => renderPanel(true)'); time.sleep(0.2)
+        if W == 1440: shot(pg, 'v016_ins')
+        # 預測
+        pg.evaluate('() => openPanel("fin", "fc")'); time.sleep(1.5)
+        ok(pg.locator('#panel .fcsvg polyline').count() == 3 and pg.locator('#panel .fcsvg .zero').count() == 1, f'{W} 預測圖唔齊')
+        n = pg.locator('#panel .fca').count(); ok(1 <= n <= 5, f'{W} 建議數唔啱 {n}')
+        ok(pg.evaluate('() => { var D = fcData(); return D.lo.cash[26] <= D.mid.cash[26] && D.mid.cash[26] <= D.hi.cash[26]; }'), f'{W} 最差中間最好次序唔啱')
+        ok(pg.evaluate(SMALL) == 0 and pg.evaluate(FIT), f'{W} 預測頁出界或者有細捲動區')
+        if W == 1440: shot(pg, 'v016_forecast')
+        pg.locator('#panel .fca [data-act=pgo]').first.click(); time.sleep(0.3)
+        ok(pg.evaluate('() => PANEL.id') != 'fin' or pg.evaluate('() => PANEL.sub') != 'fc', f'{W} 建議「去處理」冇跳頁')
+        ok(not errs, f'{W} 頁面錯誤 {errs[:3]}')
+        pg.close(); b.close()
+print('fails', fails)
+sys.exit(1 if fails else 0)
