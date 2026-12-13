@@ -1,5 +1,5 @@
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.12.3';
+var VERSION = 'v0.14.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 

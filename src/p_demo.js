@@ -20,7 +20,7 @@ var DEMO_STEPS = [
 ];
 function startDemo() {
   el('title').hidden = true; el('sbWrap').hidden = true;
-  clearSave(); newGame('B', { seed: 21 }); G.demo = true; G.autoEv = 1; G.noRandEv = true; G.speed = 1;
+  newGame('B', { seed: 21 }); G.demo = true; /* v0.13：示範唔再清走玩家存檔（示範唔存檔） */ G.autoEv = 1; G.noRandEv = true; G.speed = 1;
   enterGame(); DEMO.on = true; DEMO.i = 0; DEMO.auto = false; demoShow();
 }
 function demoShow() {

@@ -9,7 +9,7 @@ SHOTS = os.path.join(ROOT, 'shots'); VER = os.environ.get('VER', 'v020')
 errs = []
 def shot(pg, name): pg.screenshot(path=os.path.join(SHOTS, '%s_%s.png' % (VER, name)))
 def page(b, w, h, scheme='dark'):
-    pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=scheme)
+    pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=scheme); pg.set_default_timeout(120000)
     pg.route('**/three.min.js', lambda r: r.fulfill(path=THREE, content_type='application/javascript'))
     pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)

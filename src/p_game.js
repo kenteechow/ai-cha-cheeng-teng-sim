@@ -151,22 +151,31 @@ function weekEnd() {
 function logMsg(tag, text, cat, important) {
   if (!G) return;
   var stamp = G.wk ? isoOf(G.wk.days[G.d] ? G.wk.days[G.d].day : G.s.day) + ' ' + hhmm(G.t) : '';
-  G.log.unshift({ tag: tag, text: text, cat: cat || 'sys', at: stamp, w: G.s.week });
+  G.log.unshift({ tag: tag, text: text, cat: cat || 'sys', at: stamp, w: G.s.week, imp: important ? 1 : 0 });
   if (G.log.length > 400) G.log.length = 400;
-  G.unread++;
+  if (important) G.unread++; /* v0.13：日誌數字只計重要消息 */
   if (important && typeof toast === 'function' && !G.title) toast(tag + '：' + text);
 }
 function hhmm(t) { t = Math.floor(t); var h = Math.floor(t / 60) % 24, m = t % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
 
-/* ── 存檔 ── */
+/* ── 存檔（v0.13：三個存檔位；位 1 沿用舊 key，舊存檔照讀到） ── */
+var SAVE_SLOTS = 3;
+function slotKey(n) { return n > 1 ? SAVE_KEY + '-s' + n : SAVE_KEY; }
 function saveGame() {
-  if (!G || G.title) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, G: G, at: Date.now() })); } catch (e) {}
+  if (!G || G.title || G.demo || G.chal3) return; /* 示範同三分鐘挑戰唔存檔，唔會蓋咗玩家存檔 */
+  try { localStorage.setItem(slotKey(G.slot || 1), JSON.stringify({ v: 2, G: G, at: Date.now() })); } catch (e) {}
 }
-function loadSave() {
-  try { var j = localStorage.getItem(SAVE_KEY); if (!j) return null; var o = JSON.parse(j); return o && o.v === 2 ? o : null; } catch (e) { return null; }
+function loadSlot(n) {
+  try { var j = localStorage.getItem(slotKey(n)); if (!j) return null; var o = JSON.parse(j); return o && o.v === 2 && o.G && o.G.s ? o : null; } catch (e) { return null; }
 }
-function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+/* 冇講邊個位：讀最近存嗰個 */
+function loadSave(n) {
+  if (n) return loadSlot(n);
+  var best = null; for (var i = 1; i <= SAVE_SLOTS; i++) { var o = loadSlot(i); if (o && (!best || (o.at || 0) > (best.at || 0))) { best = o; best.slot = i; } }
+  if (best) best.G.slot = best.slot;
+  return best;
+}
+function clearSave(n) { try { localStorage.removeItem(slotKey(n || (G && G.slot) || 1)); } catch (e) {} }
 
 
 /* ── 測試用：推 n 分鐘（唔畫 3D） ── */

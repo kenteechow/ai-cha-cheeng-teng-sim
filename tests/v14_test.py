@@ -1,0 +1,101 @@
+"""v0.14：hoslab 服務展示：用你間舖開局（開完還原基本開局）、崗位診斷（下載 HTML）、成績卡（PNG）、AI 維護、三分鐘挑戰同排行榜、換店名同主色、服務同 QR。"""
+import sys, os, time, json, tempfile
+sys.path.insert(0, os.path.dirname(__file__))
+from game_smoke_lib import open_game, shot
+from playwright.sync_api import sync_playwright
+fails = []
+def ok(c, m):
+    if not c: fails.append(m)
+SMALL = """() => [...document.querySelectorAll('#panel .pbody *')].filter(e => e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length"""
+FIT = "() => { var p = document.getElementById('panel').getBoundingClientRect(), b = document.querySelector('#panel .pbody'); return [p.left >= 0, p.right <= innerWidth + 1, p.bottom <= innerHeight + 1, b.scrollWidth <= b.clientWidth + 2]; }"
+TMP = tempfile.gettempdir()
+with sync_playwright() as p:
+    for W, H in [(1440, 900), (1100, 680)]:
+        b, pg = open_game(p, W, H)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        for a in ('custom', 'ch3', 'hos'): ok(pg.locator('#title [data-act=%s]' % a).count() == 1, f'{W} 主選單冇 {a}')
+        # 服務同 QR
+        pg.click('#title [data-act=hos]'); time.sleep(0.3)
+        ok(pg.locator('#modalWrap img.qr').count() == 1, f'{W} 服務冇 QR')
+        txt = pg.locator('#modalWrap').inner_text()
+        ok('@hoslabworkshop_ken' in txt and 'HK$3,800' in txt and '虛構' in txt, f'{W} 服務內容唔齊')
+        if W == 1440: shot(pg, 'v014_hos')
+        pg.evaluate('() => nextModal()')
+        # 用你間舖開局
+        snap = pg.evaluate('() => JSON.stringify(OPENING.B)')
+        pg.click('#title [data-act=custom]'); time.sleep(0.3)
+        pg.fill('#cu_name', '測試茶記'); pg.fill('#cu_seats', '50'); pg.fill('#cu_staff', '8'); pg.fill('#cu_cust', '500'); pg.fill('#cu_rent', '60000'); pg.fill('#cu_cash', '350000')
+        pg.select_option('#cu_pos', 'pos')
+        if W == 1440: shot(pg, 'v014_custom_form')
+        pg.locator('#modalWrap .mf .btn.pri').click(); time.sleep(1.5)
+        ok(pg.evaluate('() => JSON.stringify(OPENING.B)') == snap, f'{W} 自訂開局冇還原基本開局 B')
+        st = pg.evaluate('() => ({n: G.s.name, staff: G.s.staff.length, rent: G.s.shop.rent, cash: G.s.cash, ord: lvOf(G.s, "ord"), base: G.custom && G.custom.base, goal: G.goalDone, ctl: G.ctl.staff.length})')
+        ok(st['n'] == '測試茶記' and st['staff'] == 8 and st['rent'] == 60000 and st['ord'] == 1 and st['base'] == 'B' and st['goal'], f'{W} 自訂開局數唔啱 {st}')
+        ok('自訂' in pg.locator('.hud-tl .tag').inner_text(), f'{W} HUD 冇寫自訂')
+        pg.evaluate('() => { var k = 0; while (G.modal && k++ < 5) nextModal(); NOPOP = true; G.noRandEv = true; G.paused = true; }')
+        # 崗位診斷
+        pg.evaluate('() => openPanel("report", "diag")'); time.sleep(0.2)
+        pg.click('[data-act=diagRun]')
+        pg.wait_for_function('() => !!G.diag', timeout=180000); time.sleep(0.5)
+        D = pg.evaluate('() => ({top: G.diag.top.length, n: G.diag.list.length, pos: G.diag.pos})')
+        ok(D['n'] >= 10 and D['top'] >= 1 and D['pos'], f'{W} 診斷結果唔啱 {D}')
+        body = pg.locator('#panel .pbody').inner_text()
+        ok('最抵三個' in body and '暫時唔抵' in body and '一定要人做' in body and '你已經有 POS' in body, f'{W} 診斷頁唔齊')
+        ok(pg.evaluate(SMALL) == 0, f'{W} 診斷頁有細捲動區'); ok(all(pg.evaluate(FIT)), f'{W} 診斷頁出界 {pg.evaluate(FIT)}')
+        if W == 1440:
+            shot(pg, 'v014_diag')
+            with pg.expect_download() as dl: pg.click('[data-act=diagDl]')
+            fp = os.path.join(TMP, 'cct_diag.html'); dl.value.save_as(fp); t = open(fp, encoding='utf-8').read()
+            ok('<!DOCTYPE html>' in t and '最抵三個' in t and '模擬' in t and 'data:image/svg+xml' in t, '下載嘅診斷報告唔齊')
+        pg.locator('[data-act=diagGo]').first.click(); time.sleep(0.2)
+        ok(pg.evaluate('() => PANEL.id') == 'ai', f'{W} 診斷「去部署」冇去 AI 面板')
+        # 成績卡
+        pg.evaluate('() => { advance((7 - G.d) * 1440 - G.t + 60); var k = 0; while (G.modal && k++ < 20) nextModal(); openPanel("report", "card"); }'); time.sleep(0.8)
+        ok(pg.locator('#scoreCv').count() == 1, f'{W} 冇成績卡')
+        drawn = pg.evaluate("() => { var c = document.getElementById('scoreCv').getContext('2d').getImageData(540, 200, 1, 1).data; return c[0] + c[1] + c[2]; }")
+        ok(drawn > 0, f'{W} 成績卡冇畫')
+        if W == 1440:
+            shot(pg, 'v014_card')
+            with pg.expect_download() as dl: pg.click('[data-act=cardDl]')
+            fp = os.path.join(TMP, 'cct_card.png'); dl.value.save_as(fp)
+            ok(open(fp, 'rb').read(8) == b'\x89PNG\r\n\x1a\n', '成績卡唔係 PNG')
+        # AI 維護：預設冇人理；效果跌咗入待處理
+        ok(pg.evaluate('() => G.s.aiMaint') == 'none', f'{W} 遊戲預設唔係冇人理')
+        pg.evaluate('() => { G.s.ai.ord = { lv: 2, prev: 2, since: G.s.week - 30 }; TODO.at = 0; openPanel("ai", "maint"); }'); time.sleep(0.3)
+        ok(pg.locator('#panel .segp button').count() == 3, f'{W} 維護冇分段掣')
+        ok('%' in pg.locator('#panel .pbody').inner_text(), f'{W} 維護冇寫每個崗位效果')
+        if W == 1440: shot(pg, 'v014_maint')
+        ok(any('冇人維護' in x['text'] for x in pg.evaluate('() => todoItems(true)')), f'{W} 效果跌咗冇入待處理')
+        pg.click('#panel .segp button[data-v=vendor]'); time.sleep(0.2)
+        ok(pg.evaluate('() => G.s.aiMaint === "vendor" && G.s.ai.ord.tw === G.s.week && aiDrift(G.s, "ord") === 0'), f'{W} 揀外判維護冇重新調校')
+        fee = pg.evaluate('() => { var a = aiFeeWeek(G.s); G.s.aiMaint = "none"; var b = aiFeeWeek(G.s); G.s.aiMaint = "vendor"; return a - b; }')
+        ok(abs(fee - (800 + 150 * pg.evaluate('() => aiCount(G.s)')) * 12 / 52) < 1, f'{W} 外判維護月費唔啱 {fee}')
+        # 換店名同主色
+        pg.evaluate('() => { closePanel(); openBrand(); }'); time.sleep(0.2)
+        pg.fill('#brName', '新名茶記'); pg.click('.swatch button[data-v="#2f9e6e"]'); pg.locator('#modalWrap .mf .btn.pri').click(); time.sleep(1.2)
+        ok(pg.evaluate('() => G.s.name') == '新名茶記', f'{W} 換唔到店名')
+        ok(pg.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") == '#2f9e6e', f'{W} 換唔到主色')
+        # 三分鐘挑戰
+        slots0 = pg.evaluate('() => [1,2,3].map(n => !!loadSlot(n))')
+        pg.evaluate('() => { saveGame(); toTitle(); }'); time.sleep(0.5)
+        ok(pg.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") != '#2f9e6e', f'{W} 返主選單冇還原主色')
+        slots1 = pg.evaluate('() => [1,2,3].map(n => !!loadSlot(n))')
+        pg.click('#title [data-act=ch3]'); time.sleep(0.3)
+        ok(pg.locator('#modalWrap [data-act=ch3Go]').count() == 3, f'{W} 挑戰唔係三關')
+        pg.click('#modalWrap [data-act=ch3Go][data-v=B]'); time.sleep(1)
+        ok(pg.locator('.goalbar .gch3').count() == 1, f'{W} 冇挑戰倒數')
+        if W == 1440: shot(pg, 'v014_ch3_hud')
+        pg.evaluate('() => { NOPOP = true; deployAI(G.s, "ord", 2); deployAI(G.s, "kds", 2); G.s.qr = "mixed"; advance(3 * 1440); NOPOP = false; G.chal3.left = 0.3; G.paused = false; }')
+        pg.wait_for_function('() => G.chal3 && G.chal3.done', timeout=30000); time.sleep(0.4)
+        ok(pg.locator('#lbName').count() == 1, f'{W} 挑戰完冇結果彈窗')
+        if W == 1440: shot(pg, 'v014_ch3_end')
+        res = pg.evaluate('() => G.chal3.res')
+        ok(res and res['lead'] > 0, f'{W} 上咗 AI 落單同出單都輸隔籬 {res}')
+        pg.fill('#lbName', '測試員'); pg.locator('#modalWrap .mf .btn').nth(1).click(); time.sleep(0.6)
+        lb = pg.evaluate("() => JSON.parse(localStorage.getItem('cct-lb') || '{}').B || []")
+        ok(len(lb) == 1 and lb[0]['n'] == '測試員', f'{W} 排行榜冇記低 {lb}')
+        ok(pg.evaluate('() => [1,2,3].map(n => !!loadSlot(n))') == slots1, f'{W} 挑戰郁咗存檔')
+        ok(not errs, f'{W} 頁面錯誤 {errs[:3]}')
+        pg.close(); b.close()
+print('fails', fails)
+sys.exit(1 if fails else 0)

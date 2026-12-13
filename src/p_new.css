@@ -452,3 +452,75 @@ body:has(#panel.wide:not([hidden])) #toasts { right: 12px; z-index: 15; }
 .menuCat .madd b { color: var(--text-primary); font-weight: 700; }
 .menuCat .madd .sep { margin: 0 6px; color: var(--text-muted); }
 .gainT { color: var(--cash-in); font-weight: 700; }
+
+/* ── v0.13 跳轉同易用 ── */
+.pbody { overflow-anchor: none; } /* 撳掣唔好令面板自己捲走 */
+#panel .ph h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel .ph .crumb { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.pback { background: var(--chip); color: var(--text-primary); border: 0; border-radius: 99px; padding: 4px 10px; margin-right: 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.pback:hover { background: var(--chip-on); }
+.prel { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 12px 0; font-size: 11px; color: var(--text-muted); }
+.prel > span { margin-right: 2px; }
+.kpi.go { cursor: pointer; } .kpi.go:hover { outline: 1px solid var(--line); }
+.kpi.bad { box-shadow: inset 3px 0 0 var(--critical); } .kpi.warn { box-shadow: inset 3px 0 0 var(--warning); }
+.kpi .k .q { display: inline-block; margin-left: 4px; width: 13px; height: 13px; line-height: 13px; text-align: center; border-radius: 99px; background: var(--chip); color: var(--text-muted); font-size: 9px; vertical-align: 1px; }
+.kpi .kd { font-style: normal; font-size: 10.5px; font-weight: 700; margin-left: 5px; vertical-align: 2px; }
+.kpi .kd.up { color: var(--cash-in); } .kpi .kd.dn { color: var(--cash-out); }
+.todo { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.card > b + .todo { border-top: 0; }
+.todo .tdot { width: 8px; height: 8px; border-radius: 99px; background: var(--text-muted); }
+.todo.lv-r .tdot { background: var(--critical); } .todo.lv-y .tdot { background: var(--warning); } .todo.lv-ok .tdot { background: var(--good); }
+.todo.lv-ok .tt { color: var(--text-muted); }
+.nlink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.nlink:hover { color: var(--accent); }
+.card.flash { animation: cardFlash 1.6s ease; }
+@keyframes cardFlash { 0%, 60% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.findq { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 15px; }
+.findl { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 52vh; overflow-y: auto; }
+.findi { text-align: left; background: transparent; color: var(--text-primary); border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; font-size: 14px; }
+.findi:hover, .findi.on { background: var(--chip-on); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+.keys kbd { font-family: inherit; font-size: 12px; background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; justify-self: start; white-space: nowrap; }
+.log li.imp b { color: var(--accent); }
+.goalbar .gtut { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.goalbar .gtut b { color: var(--good); white-space: nowrap; }
+.goalbar .gtut .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slots { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; font-size: 12.5px; }
+.slots summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.slot { display: flex; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.slots summary + .slot { margin-top: 6px; }
+.slot .si { flex: 1; min-width: 140px; color: var(--text-secondary); }
+.slot .pill { padding: 3px 10px; font-size: 12px; }
+.mini.warnb { background: var(--critical); color: #fff; }
+
+/* ── v0.14 hoslab 服務展示 ── */
+.segp { display: flex; flex-wrap: wrap; gap: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); align-self: flex-start; }
+.segp button { background: var(--surface-2); color: var(--text-primary); border: 0; border-right: 1px solid var(--line); padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.segp button:last-child { border-right: 0; }
+.segp button.on { background: var(--series-1); color: #fff; font-weight: 700; }
+.segp button:disabled { opacity: .45; cursor: not-allowed; }
+.segd { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; padding: 4px 2px; }
+.segd .pro { color: var(--cash-in); } .segd .con { color: var(--cash-out); }
+.cta { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.cta .qr { background: #fff; border-radius: 6px; padding: 4px; flex: none; }
+.hosg { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0; }
+.hosg .card { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.hosg .hp { color: var(--accent); font-weight: 800; }
+.cugrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.cuf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+.cuf input, .cuf select { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 14px; }
+.card.dg .row3 { flex-wrap: wrap; gap: 4px 14px; }
+.card.dg.top { outline: 1px solid color-mix(in srgb, var(--cash-in) 55%, transparent); }
+.num.pos, b.pos { color: var(--cash-in); } .num.neg, b.neg { color: var(--cash-out); }
+.cardwrap { display: flex; justify-content: center; }
+.cardwrap canvas { width: min(100%, 360px); height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.goalbar .gch3 { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.goalbar .gch3 > div:first-child { display: flex; gap: 8px; align-items: baseline; }
+.goalbar .gch3 .gl { font-size: 16px; font-weight: 800; color: var(--text-primary); }
+.goalbar .gch3 .gl.neg { color: var(--cash-out); }
+.goalbar .gch3 .mini { align-self: flex-start; }
+.lb { margin: 4px 0 0; padding-left: 20px; font-size: 12.5px; }
+.lb li { margin: 2px 0; } .lb li span { margin-left: 8px; }
+.swatch { display: flex; gap: 8px; margin: 10px 0; }
+.swatch button { width: 34px; height: 34px; border-radius: 99px; border: 2px solid transparent; cursor: pointer; }
+.swatch button.on { border-color: var(--text-primary); }

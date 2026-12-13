@@ -1,6 +1,6 @@
 /* p_ui.js — HUD、dock、側邊面板框架、彈窗、提示、設定、主選單。
    點擊統一一個 document handler，用 data-act 分派（ACT 表）。面板每秒重畫，但內容冇變就唔重砌。 */
-var SET = { lang: 'yue', music: true, sfx: true, musicVol: 0.45, sfxVol: 0.7, labels: true, skip: true, upper: 'auto' };
+var SET = { lang: 'yue', music: true, sfx: true, musicVol: 0.45, sfxVol: 0.7, labels: true, skip: true, upper: 'auto', tut: true };
 try { var _st = JSON.parse(localStorage.getItem('cct-set') || 'null'); if (_st) for (var _k in _st) SET[_k] = _st[_k]; } catch (e) {}
 function saveSet() { try { localStorage.setItem('cct-set', JSON.stringify(SET)); } catch (e) {} }
 var ACT = {};
@@ -49,13 +49,14 @@ function renderHUD() {
   var so = todaySoFar(rec, G.t), cash = cashNow(vis ? 'ctl' : 'me');
   var wk = vis ? G.cwk : G.wk, m = monthEstimate(vis ? G.ctl : G.s, wk);
   var staffOn = Object.keys(LV.staff).length;
+  var dl = typeof kpiDelta === 'function' ? kpiDelta(s, cash, m, vis) : {};
   setHTML(el('hKpi'),
-    kpi('現金', $m(cash), '今日 ' + $m(so.rev, true) + '（收工入帳）', cash < 0 ? 'bad' : '') +
-    kpi('今日客人', Math.round(so.cust) + ' 位', '走客 ' + Math.round(so.lost) + ' 位', so.lost > so.cust * 0.1 ? 'warn' : '') +
-    kpi('座位', s.shop.seats + ' 個', seatSub(s, vis), '') +
-    kpi('口碑', Math.round(s.rep) + ' 分', '體驗 ' + Math.round(s.exp) + ' 分', s.rep < 45 ? 'bad' : '') +
-    kpi('人手', staffOn + '／' + s.staff.length + ' 人', '而家返緊工', '') +
-    kpi('本月盈虧（預計）', $m(m), '按本月已過週數推算', m < 0 ? 'bad' : ''));
+    kpi('現金', $m(cash), '今日 ' + $m(so.rev, true) + '（收工入帳）', cash < 0 ? 'bad' : '', 'fin:cash', dl.cash, '手上現金（未計小金庫）。今日嘅錢收工先入帳；箭咀同上週尾比。撳去現金流。') +
+    kpi('今日客人', Math.round(so.cust) + ' 位', '走客 ' + Math.round(so.lost) + ' 位', so.lost > so.cust * 0.1 ? 'warn' : '', 'biz:today', dl.cust, '今日到而家做咗幾多位客（堂食＋外賣）。走客＝想嚟但等唔到或者冇位走咗。箭咀同上星期同一日同一個鐘比。撳去每個鐘。') +
+    kpi('座位', s.shop.seats + ' 個', seatSub(s, vis), '', 'space:seat', null, '而家座位數；改擺位下星期生效。撳去座位同擺位。') +
+    kpi('口碑', Math.round(s.rep) + ' 分', '體驗 ' + Math.round(s.exp) + ' 分', s.rep < 45 ? 'bad' : s.rep < 52 ? 'warn' : '', 'biz:week', dl.rep, '口碑 0–100，跟每週體驗分慢慢變；箭咀同上週比。撳去本週。') +
+    kpi('人手', staffOn + '／' + s.staff.length + ' 人', '而家返緊工', s.staff.some(function (p) { return p.quit; }) ? 'warn' : '', 'staff:list', null, '而家喺舖頭返緊工嘅人／全部員工。撳去員工名單。') +
+    kpi('本月盈虧（預計）', $m(m), '按本月已過週數推算', m < 0 ? 'bad' : '', 'fin:month', dl.month, '本月已過幾週嘅盈虧按比例推成一個月；箭咀同上個月比。撳去每月經營。'));
   renderLabor(); renderGoal(); if (typeof renderTask === 'function') renderTask();
   el('hUpper').textContent = { auto: '自動', show: '顯示', half: '半透明', hide: '收起' }[SET.upper];
   var lb = el('bd_log'); if (lb) lb.textContent = G.unread ? (G.unread > 99 ? '99+' : G.unread) : '';
@@ -63,7 +64,11 @@ function renderHUD() {
   var vb = el('visitBar'); vb.hidden = !vis;
   if (vis) setHTML(vb, '你而家參觀緊隔籬（傳統對照店，唔用 AI）。<button class="pill on" data-act="visitBack">返自己間舖</button>');
 }
-function kpi(k, v, d, cls) { return '<div class="kpi glass ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div><div class="d">' + d + '</div></div>'; }
+/* v0.13：右上每個數撳得（去相關頁）、同上週比升跌、滑鼠提示講點計 */
+function kpi(k, v, d, cls, go, dlt, tip) {
+  var dd = dlt != null && isFinite(dlt) && Math.abs(dlt) >= 0.5 ? '<i class="kd ' + (dlt > 0 ? 'up' : 'dn') + '">' + (dlt > 0 ? '▲' : '▼') + Math.abs(Math.round(dlt)) + '%</i>' : '';
+  return '<div class="kpi glass ' + (cls || '') + (go ? ' go' : '') + '"' + (go ? ' data-act="pgo" data-v="' + go + '"' : '') + (tip ? ' title="' + h(tip) + '"' : '') + '><div class="k">' + k + (tip ? '<span class="q">?</span>' : '') + '</div><div class="v num">' + v + dd + '</div><div class="d">' + d + '</div></div>';
+}
 function monthEstimate(s, wk) {
   if (!wk) return 0; var M = s.months[wk.month]; if (!M) return 0;
   var w = M.weeks || 1; return (M.profit + M.oneOff) / w * (52 / 12);
@@ -99,6 +104,7 @@ function weekBase(r, full) {
 }
 function renderGoal() {
   var s = G.s, o = OPENING[s.op], gb = el('goalBar'), html = '';
+  if (typeof chalHTML === 'function') html += chalHTML();
   if (o.goal.weeks && !G.goalDone) html += '<div><span><b>目標</b>　' + h(o.goal.text) + '</span><span class="gl">剩 ' + Math.max(0, o.goal.weeks - s.week + 1) + ' 週</span></div>';
   var b = G.view === 'ctl' ? null : weekBase();
   if (b) {
@@ -109,25 +115,51 @@ function renderGoal() {
       '<div class="fine">基礎成本：舖租 $' + Math.round(b.rent).toLocaleString() + '、水電 $' + Math.round(b.util).toLocaleString() + '、人工 $' + Math.round(b.wage).toLocaleString() + '、食材約 ' + Math.round(b.fr * 100) + '%（跟營業額）；超出係老闆利潤</div></div>';
   }
   if (typeof adviceHTML === 'function') html += adviceHTML();
+  if (typeof tutHTML === 'function') html += tutHTML();
   gb.hidden = !html; setHTML(gb, html);
   var dl = el('deadline'); if (dl) dl.style.top = (gb.hidden ? 126 : gb.offsetTop + gb.offsetHeight + 8) + 'px';
 }
 
 /* ── 側邊面板 ── */
 function defPanel(id, def) { PANEL.defs[id] = def; }
-function openPanel(id, sub) {
+/* v0.13：返回記錄（記住捲動位置） */
+PANEL.back = [];
+function panelMark() { var pb = el('panel') && el('panel').querySelector('.pbody'); return { id: PANEL.id, sub: PANEL.sub, sc: pb ? pb.scrollTop : 0 }; }
+function openPanel(id, sub, noHist) {
   if (PANEL.id === id && !sub) { closePanel(); return; }
-  PANEL.id = id; var def = PANEL.defs[id]; PANEL.sub = sub || (def.subs ? def.subs[0][0] : null);
+  var def = PANEL.defs[id]; if (!def) return;
+  if (PANEL.id && !noHist && !(PANEL.id === id && PANEL.sub === sub)) { PANEL.back.push(panelMark()); if (PANEL.back.length > 20) PANEL.back.shift(); }
+  PANEL.id = id; PANEL.sub = sub || (def.subs ? def.subs[0][0] : null);
   if (G.newFeat) delete G.newFeat[id];
   if (id === 'log') G.unread = 0;
   PANEL.html = ''; el('panel').hidden = false; el('panel').classList.toggle('wide', !!def.wide); renderPanel(true); buildDock(); sfx('open');
 }
-function closePanel() { PANEL.id = null; el('panel').hidden = true; buildDock(); sfx('close'); }
+function closePanel() { PANEL.id = null; PANEL.back = []; el('panel').hidden = true; buildDock(); sfx('close'); }
+function panelBack() {
+  var m = PANEL.back.pop(); if (!m) { if (PANEL.id) closePanel(); return; }
+  var def = PANEL.defs[m.id]; if (!def) return;
+  PANEL.id = m.id; PANEL.sub = m.sub; PANEL.wantScroll = m.sc; PANEL.html = '';
+  el('panel').hidden = false; el('panel').classList.toggle('wide', !!def.wide); renderPanel(true); buildDock(); sfx('click');
+}
+/* 每頁「相關」：最常一齊用嘅幾頁（id:sub, 名） */
+var PANEL_REL = {
+  'biz:today': [['staff:rota', '排班'], ['space:seat', '座位'], ['ai:over', 'AI 部署']], 'biz:week': [['fin:month', '每月經營'], ['report:pay', '回本比較']],
+  'biz:seg': [['plan:promo', '宣傳同優惠'], ['biz:regs', '熟客']], 'biz:regs': [['ai:earn', 'AI 熟客會員'], ['plan:price', '價錢']], 'biz:take': [['plan:take', '外賣設定']], 'biz:flow': [['report:pay', '回本比較'], ['ai:over', 'AI 部署']],
+  'staff:list': [['staff:rota', '排班'], ['staff:hire', '請人']], 'staff:hire': [['staff:rota', '排班'], ['report:pay', '回本比較']], 'staff:rota': [['staff:hire', '請人'], ['biz:today', '每個鐘']],
+  'fin:month': [['biz:week', '本週收支'], ['report:vs', '你同隔籬']], 'fin:cash': [['fin:loan', '貸款']], 'fin:loan': [['fin:cash', '現金流']],
+  'ai:over': [['report:pay', '回本比較'], ['ai:bill', 'AI 帳單']], 'ai:adv': [['report:pay', '回本比較']], 'ai:bill': [['fin:month', '每月經營']],
+  'plan:price': [['menu:card', '菜牌'], ['biz:seg', '客群']], 'plan:promo': [['biz:seg', '客群']], 'plan:supply': [['menu:sales', '銷售表']], 'plan:hours': [['staff:rota', '排班']],
+  'space:seat': [['biz:today', '翻枱率']], 'space:kitchen': [['menu:card', '菜牌']], 'menu:card': [['plan:price', '價錢'], ['menu:sales', '銷售表']], 'menu:sales': [['plan:supply', '入貨']],
+  'report:vs': [['fin:month', '每月經營']], 'report:pay': [['ai:over', 'AI 部署'], ['staff:hire', '請人'], ['space:kitchen', '廚房']]
+};
+function subName(id, sub) { var d = PANEL.defs[id]; if (!d) return ''; var x = (d.subs || []).filter(function (s) { return s[0] === sub; })[0]; return d.title + (x ? ' › ' + x[1] : ''); }
 function renderPanel(force) {
   var def = PANEL.defs[PANEL.id]; if (!def || !G) return;
-  var p = el('panel');
-  var head = '<div class="ph"><h2>' + h(def.title) + '</h2><button class="x" data-act="closePanel" aria-label="關閉">×</button></div>' +
-    (def.subs ? '<div class="subs">' + def.subs.map(function (s) { var b = s[2] ? s[2]() : ''; return '<button class="sub' + (PANEL.sub === s[0] ? ' on' : '') + '" data-act="sub" data-v="' + s[0] + '">' + s[1] + (b ? '<em>' + h(b) + '</em>' : '') + '</button>'; }).join('') + '</div>' : '');
+  var p = el('panel'), cur = (def.subs || []).filter(function (s) { return s[0] === PANEL.sub; })[0];
+  var rel = PANEL_REL[PANEL.id + ':' + PANEL.sub] || [];
+  var head = '<div class="ph">' + (PANEL.back.length ? '<button class="pback" data-act="pback" title="返上一頁（Backspace）">‹ 返回</button>' : '') + '<h2>' + h(def.title) + (cur ? '<span class="crumb"> › ' + h(cur[1]) + '</span>' : '') + '</h2><button class="x" data-act="closePanel" aria-label="關閉">×</button></div>' +
+    (def.subs ? '<div class="subs">' + def.subs.map(function (s) { var b = s[2] ? s[2]() : ''; return '<button class="sub' + (PANEL.sub === s[0] ? ' on' : '') + '" data-act="sub" data-v="' + s[0] + '">' + s[1] + (b ? '<em>' + h(b) + '</em>' : '') + '</button>'; }).join('') + '</div>' : '') +
+    (rel.length ? '<div class="prel"><span>相關</span>' + rel.map(function (x) { return '<button class="mini" data-act="pgo" data-v="' + x[0] + '">' + h(x[1]) + '</button>'; }).join('') + '</div>' : '');
   var body = def.render(PANEL.sub);
   var html = head + '<div class="pbody">' + body + '</div>';
   if (!force && html === PANEL.html) return;
@@ -136,8 +168,11 @@ function renderPanel(force) {
   var pb = p.querySelector('.pbody'), sc = pb ? pb.scrollTop : 0, keepSub = pb && PANEL.lastSub === PANEL.sub;
   PANEL.html = html; PANEL.lastBody = body; PANEL.lastSub = PANEL.sub;
   p.innerHTML = html;
-  if (keepSub) p.querySelector('.pbody').scrollTop = sc;
+  if (typeof linkNames === 'function') safeCall('linkNames', function () { linkNames(p.querySelector('.pbody')); });
   if (def.after) def.after(PANEL.sub);
+  /* 捲動位置喺最後先還原（圖表畫完先夠高） */
+  var nb = p.querySelector('.pbody');
+  if (PANEL.wantScroll != null) { nb.scrollTop = PANEL.wantScroll; PANEL.wantScroll = null; } else if (keepSub) nb.scrollTop = sc;
 }
 
 /* ── 提示同彈窗（排隊逐個出，彈住時間暫停） ── */
@@ -169,7 +204,9 @@ ACT.modalClose = function () { var m = el('modalWrap')._m; if (m && m.onClose) m
 ACT.speed = function (b) { var v = +b.dataset.v; if (v === 0) G.paused = !G.paused; else { G.speed = v; G.paused = false; } renderHUD(); sfx('click'); };
 ACT.panel = function (b) { openPanel(b.dataset.v); };
 ACT.closePanel = closePanel;
-ACT.sub = function (b) { PANEL.sub = b.dataset.v; renderPanel(true); sfx('click'); };
+ACT.sub = function (b) { if (PANEL.sub !== b.dataset.v) { PANEL.back.push(panelMark()); if (PANEL.back.length > 20) PANEL.back.shift(); } PANEL.sub = b.dataset.v; renderPanel(true); sfx('click'); };
+ACT.pback = function () { panelBack(); };
+ACT.pgo = function (b) { var v = b.dataset.v.split(':'); openPanel(v[0], v[1]); };
 ACT.upper = function () { var o = ['auto', 'show', 'half', 'hide']; SET.upper = o[(o.indexOf(SET.upper) + 1) % 4]; saveSet(); applyUpper(SET.upper); renderHUD(); };
 ACT.camOut = function () { W3.camT = { x: 0, z: 0, yaw: 0.35, pitch: 0.62, dist: 36 }; SET.upper = 'show'; applyUpper('show'); };
 ACT.camReset = function () { camReset(); };
@@ -196,9 +233,10 @@ function openSettings() {
   showModal({
     title: '設定', force: true,
     html: '<div class="set">' +
-      (inGame ? '<div class="set-row"><button class="btn pri" data-act="modalClose">繼續</button><button class="btn" data-act="visitCtl">參觀隔籬（傳統對照店）</button><button class="btn" data-act="toMenu">返主選單（會存檔）</button></div>' : '') +
+      (inGame ? '<div class="set-row"><button class="btn pri" data-act="modalClose">繼續</button><button class="btn" data-act="visitCtl">參觀隔籬（傳統對照店）</button><button class="btn" data-act="toMenu">返主選單（會存檔）</button></div>' +
+        (G.demo || G.chal3 ? '' : '<div class="set-row"><span class="lab">存檔</span><button class="btn" data-act="saveNow">即刻存（位 ' + (G.slot || 1) + '）</button><button class="btn" data-act="exportNow">匯出存檔</button><button class="btn" data-act="openKeys">快捷鍵（?）</button><button class="btn" data-act="openFind">搵功能（/）</button></div>') : '') +
       setLang() + setSound() +
-      '<div class="set-row"><label><input type="checkbox" data-set="skip"' + (SET.skip ? ' checked' : '') + '> 非營業時間快啲過</label><label><input type="checkbox" data-set="labels"' + (SET.labels ? ' checked' : '') + '> 顯示標籤</label></div>' +
+      '<div class="set-row"><label><input type="checkbox" data-set="skip"' + (SET.skip ? ' checked' : '') + '> 非營業時間快啲過</label><label><input type="checkbox" data-set="labels"' + (SET.labels ? ' checked' : '') + '> 顯示標籤</label><label><input type="checkbox" data-set="tut"' + (SET.tut !== false ? ' checked' : '') + '> 新手任務</label></div>' +
       '<div class="set-row"><button class="btn" data-act="camReset">重設視角</button></div>' +
       '<p class="fine">顯示卡：' + h(W3.gpu || '未知') + '。如果用緊內置顯示卡：Windows 設定 › 系統 › 顯示器 › 圖形 › 揀瀏覽器 › 高效能。</p></div>'
   });
@@ -227,7 +265,8 @@ function renderTitle() {
   var o = TITLE.sel ? OPENING[TITLE.sel] : null;
   t.innerHTML = '<div class="tp glass">' +
     '<div class="tp-top"><div><div class="brand">hoslab · ' + VERSION + '</div><h1>AI 重構茶餐廳</h1><p class="lead">睇清楚 AI 可以接手茶記邊啲工作、要幾錢、邊度一定要人把關。</p></div><button class="pill" data-act="settings">設定</button></div>' +
-    (sv ? '<button class="cont" data-act="continue"><b>繼續上次</b><span>' + h(sv.G.s.name) + ' · ' + h(isoOf(sv.G.wk.days[sv.G.d] ? sv.G.wk.days[sv.G.d].day : sv.G.s.day)) + ' · 現金 ' + $m(sv.G.s.cash) + '</span></button>' : '') +
+    (sv ? '<button class="cont" data-act="continue"><b>繼續上次</b><span>位 ' + sv.slot + ' · ' + h(sv.G.s.name) + ' · ' + h(isoOf(sv.G.wk.days[sv.G.d] ? sv.G.wk.days[sv.G.d].day : sv.G.s.day)) + ' · 現金 ' + $m(sv.G.s.cash) + '</span></button>' : '') +
+    (typeof slotsHTML === 'function' ? slotsHTML() : '') +
     '<div class="ops">' + OPENINGS.map(function (x) {
       var b = x.base ? OPENING[x.base] : x, n = x.keepStaff ? x.keepStaff.length - 1 : b.staff.length - 1;
       return '<button class="op' + (TITLE.sel === x.id ? ' on' : '') + '" data-act="pickOp" data-v="' + x.id + '"><i style="background:' + x.color + '"></i><span class="on1"><b>' + h(x.name) + '</b><em>' + h(x.place) + '</em></span><span class="on2">難度 ' + x.diff + '<br>' + (n + 1) + ' 人 · ' + $m(b.cash) + '</span></button>';

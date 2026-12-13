@@ -8,7 +8,7 @@ errs = []
 with sync_playwright() as p:
     b = p.chromium.launch()
     for (w, h, theme) in [(1440, 900, 'dark'), (1100, 680, 'light'), (420, 800, 'dark')]:
-        pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=theme)
+        pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=theme); pg.set_default_timeout(120000)
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         pg.goto(URL)

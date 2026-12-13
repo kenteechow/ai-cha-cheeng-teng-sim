@@ -35,6 +35,10 @@ python3 tests/game_smoke.py                              # 其餘見 docs/BALANC
 | 回本比較 | `PAYBACK`、`paybackRun`（`p_sim.js`）；畫面 `payHTML`（`p_panels.js`）、沙盒 `tabPay` |
 | 每週顧問、辭職風險 | `weeklyAdvice`、`quitRisk`、`adviceHTML`（`p_advice.js`） |
 | 熟客名單 | `regsWeek`、`regsHTML`（`p_regs.js`） |
+| 返回、相關、待處理、名連結、搵功能 | `openPanel`、`panelBack`、`PANEL_REL`（`p_ui.js`）；`todoItems`、`linkNames`、`openFind`、`openKeys`（`p_ux.js`） |
+| 存檔位、新手任務 | `slotKey`、`loadSlot`、`saveGame`（`p_game.js`）；`slotsHTML`、`TUT`、`tutTick`（`p_save.js`） |
+| hoslab 服務展示 | `HOS_SVC`、`CTA`、`customStart`、`diagStart`、`cardDraw`、`maintHTML`、`CH3`、`openBrand`（`p_hos.js`）；QR `p_qr.js` |
+| AI 維護同模型（引擎） | `AI_MAINT`、`AI_MODEL`、`aiDrift`、`aiQual`、`aiCount`（`p_engine.js`） |
 | 每週保本 | `weekBase`、`renderGoal`（`p_ui.js`） |
 | 座位、廚房、設備 | `spaceFx`、`layoutGeom`、`kitPlace`（`p_layout.js`）；面板 `p_space.js` |
 | 請人、兼職、替更、排班 | `p_plan.js`（`HIRE_ROLES`、`tempHTML`、`rotaHTML`） |

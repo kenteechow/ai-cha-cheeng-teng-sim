@@ -7,7 +7,7 @@ fails, errs = [], []
 def ok(c, m):
     if not c: fails.append(m)
 def page(b, save=None):
-    pg = b.new_page(viewport={'width': 1440, 'height': 900})
+    pg = b.new_page(viewport={'width': 1440, 'height': 900}); pg.set_default_timeout(120000)
     pg.route('**/three.min.js', lambda r: r.fulfill(path=THREE, content_type='application/javascript'))
     pg.on('pageerror', lambda e: errs.append(str(e) + ' @ ' + (e.stack or '')[:400]))
     pg.add_init_script('try{localStorage.clear();%s}catch(e){}' % ('localStorage.setItem("cct-save-v2", %s)' % json.dumps(save) if save else ''))

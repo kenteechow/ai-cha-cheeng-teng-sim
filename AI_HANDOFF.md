@@ -29,3 +29,10 @@
 18. three.js 喺工作區連唔到 cdnjs：測試用 `tests/game_smoke_lib.py` 攔截網址，用本機 `three@0.128.0`。
 
 - 唔好將 function 擺入 `G`（或者 `G.s`）：存檔係 JSON，function 會冇咗，讀檔之後會出錯。要用就存 id，用嘅時候先搵返（例如 `G.chal.ci` → `CHAL[ci]`）。介面鈎一律用 `safeCall` 包住，唔好令時間停。
+19. 存檔位：位 1 key 係 `cct-save-v2`（同舊版一樣，舊存檔照讀），位 2、3 係 `cct-save-v2-s2`、`-s3`。`saveGame` 喺主選單背景局、示範（`G.demo`）、三分鐘挑戰（`G.chal3`）唔存。
+20. 面板跳轉一律用 `openPanel(id, sub)`（會記返回）；返回自己用 `noHist`。新頁要加 `PANEL_REL['id:sub']` 相關掣。
+21. 名連結（`linkNames`）喺 `renderPanel` 之後跑：唔想連就加 `class="nolink"`，或者放喺掣、`.rota` 入面。
+22. 用你間舖開局係暫時改 `OPENING[X]` 再 `newGame`，一定要喺 `finally` 還原（`v14_test` 會查）。加新開局欄位要記得 `customMods` 都要諗。
+23. AI 維護：`s.aiMaint` 冇設定＝唔會跌（沙盒、平衡測試、舊存檔）；遊戲新局設 `'none'`。效果經 `fxv` → `aiQual` 打折，唔好喺其他地方再乘一次。
+24. 崗位診斷每個崗位每級跑 52 週，分批 `setTimeout`；唔好改成一次過跑（會卡住畫面幾秒）。
+25. 呢部機冇 GPU：Playwright 預設等候時間係 120 秒（`PW_TIMEOUT`）；全套同時跑會慢，單獨重跑失敗嗰個。

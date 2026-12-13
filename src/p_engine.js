@@ -112,12 +112,33 @@ function fxv(s, id, arr) {
   var a = s.ai[id]; if (!a) return arr[0];
   var ago = s.week - a.since, ramp = ago >= 4 ? 1 : clamp(0.5 + ago * 0.125, 0.5, 1);
   if (s.aiOutage && s.aiOutage[id] > 0) return arr[0];
-  return arr[a.prev] + (arr[a.lv] - arr[a.prev]) * ramp;
+  var v = arr[a.prev] + (arr[a.lv] - arr[a.prev]) * ramp, q = aiQual(s, id);
+  return q === 1 ? v : arr[0] + (v - arr[0]) * q;
 }
+/* v0.14 AI 維護、v0.16 AI 模型：效果打折。冇設定（沙盒、平衡測試）＝唔打折。全部示範估算。
+   維護：上線 8 週之後，冇人理每週跌 1.5%（最多 40%）；員工兼顧每週跌 0.5%（最多 15%，老闆每個崗位每週多 15 分鐘）；外判維護唔會跌。
+   模型：商用雲端照價；平價模型月費約 45%、準確度約 93%、出錯 ×1.3；自建開源月費約 15%（另加電費）、準確度約 90%、出錯 ×1.5。只計有 AI 嘅級（L1 普通工具唔受影響）。 */
+var AI_MAINT = { none: { rate: 0.015, cap: 0.4 }, staff: { rate: 0.005, cap: 0.15 }, vendor: { rate: 0, cap: 0 } };
+var AI_MODEL = { cloud: { fee: 1, q: 1, err: 1 }, cheap: { fee: 0.45, q: 0.93, err: 1.3 }, self: { fee: 0.15, q: 0.9, err: 1.5 } };
+function isAiLv(id, lv) { var d = DEPT[id]; return !!(d && lv > 0 && d.levels[lv - 1] && d.levels[lv - 1].ai); }
+function aiDrift(s, id) {
+  var M = s.aiMaint && AI_MAINT[s.aiMaint], a = s.ai[id]; if (!M || !M.rate || !a || !a.lv) return 0;
+  var w = s.week - Math.max(a.since, a.tw != null ? a.tw : -99) - 8;
+  return w > 0 ? Math.min(M.cap, w * M.rate) : 0;
+}
+function aiQual(s, id) {
+  if (!s.aiMaint && !s.aiModel) return 1;
+  var a = s.ai[id], q = 1 - aiDrift(s, id), md = s.aiModel && AI_MODEL[s.aiModel];
+  if (md && a && isAiLv(id, a.lv)) q *= md.q;
+  return q;
+}
+function aiCount(s) { return DEPTS.filter(function (d) { return lvOf(s, d.id) > 0; }).length; }
 function aiFeeWeek(s) {
-  var f = 0;
-  DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l > 0) f += d.levels[l - 1].fee; });
-  return wk(f) * TUNE.aiFee * (s.aiFeeMult || 1);
+  var f = 0, md = s.aiModel && AI_MODEL[s.aiModel], n = 0, extra = 0;
+  DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l > 0) { n++; f += d.levels[l - 1].fee * (md && d.levels[l - 1].ai ? md.fee : 1); } });
+  if (n && s.aiMaint === 'vendor') extra += 800 + 150 * n; /* 外判維護：$800／月起（hoslab 服務價），每多一個崗位 +$150（示範估算） */
+  if (n && s.aiModel === 'self') extra += 350; /* 自建：機器電費每月約 $350（示範估算） */
+  return wk(f) * TUNE.aiFee * (s.aiFeeMult || 1) + wk(extra);
 }
 /* 部署（可以直接跳級）；降級即刻減月費，效果幾週內退返 */
 function deployAI(s, id, to) {
@@ -203,6 +224,7 @@ function shopStep(s) {
   var o = OPENING[s.op];
   activatePending(s);
   if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
+  if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
 
   var r = {
@@ -241,7 +263,9 @@ function shopStep(s) {
     buy: 1.5 * [1, 1, 0.4, 0.2][L.buy],
     crm: L.crm >= 1 ? [0, 1, 0.5, 0.3][L.crm] : 0,
     post: PROMOS.reduce(function (a, p) { return a + (promoOn(s, p.id) ? p.ownerH * (p.post && L.soc >= 2 ? 0.3 : 1) : 0); }, 0),
-    chat: s.adminExtra || 0 /* 老闆同熟客傾偈 */
+    chat: s.adminExtra || 0, /* 老闆同熟客傾偈 */
+    maint: s.aiMaint === 'staff' ? Math.min(3, 0.25 * aiCount(s)) : 0, /* v0.14 員工兼顧 AI 維護：每個崗位每週約 15 分鐘 */
+    selfhost: s.aiModel === 'self' && aiCount(s) ? 1.5 : 0 /* v0.16 自建模型要人睇住部機 */
   };
   s.adminExtra = 0;
   /* 冇審核就慳咗覆核時間；有審核要加返 */
@@ -463,7 +487,7 @@ function shopStep(s) {
   var errExp = 0;
   for (var eid in FX.aiErr) {
     var lv = L[eid]; if (lv < 1) continue;
-    var pErr = FX.aiErr[eid][lv] * (s.review[eid] ? 0.3 : 1);
+    var pErr = FX.aiErr[eid][lv] * (s.review[eid] ? 0.3 : 1) * (s.aiModel && AI_MODEL[s.aiModel] && isAiLv(eid, lv) ? AI_MODEL[s.aiModel].err : 1);
     if (rng() < pErr) { r.aierr += FX.aiErrCost[eid]; errExp += FX.aiErrExp[eid]; r.notes.push('AI出錯:' + eid); }
   }
   /* ── 體驗分 ── */

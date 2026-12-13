@@ -38,9 +38,10 @@ function startLoop() {
   LOOP.id = requestAnimationFrame(frame);
 }
 function startGame(op) {
-  clearSave();
+  var slot = TITLE.slot || (typeof pickSlot === 'function' ? pickSlot() : 1);
+  clearSave(slot);
   el('title').hidden = true; el('sbWrap').hidden = true;
-  newGame(op);
+  newGame(op); G.slot = slot;
   G.speed = 1;
   enterGame();
   showStory(op);
