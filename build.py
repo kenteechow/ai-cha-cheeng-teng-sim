@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src'); DIST = os.path.join(ROOT, 'dist')
 CORE = ['p_consts', 'p_depts', 'p_open', 'p_segs', 'p_layout', 'p_menu', 'p_engine', 'p_sim']
 SANDBOX = CORE + ['p_sandbox']
-GAME = SANDBOX + ['p_voxel', 'p_3d', 'p_people', 'p_street', 'p_shop', 'p_nav', 'p_live', 'p_game', 'p_ui', 'p_panels', 'p_ai', 'p_events', 'p_plan', 'p_space', 'p_advice', 'p_regs', 'p_demo', 'p_i18n', 'p_sound', 'p_main', 'p_ux', 'p_save', 'p_qr', 'p_hos', 'p_film', 'p_real']
+GAME = SANDBOX + ['p_voxel', 'p_3d', 'p_people', 'p_street', 'p_shop', 'p_nav', 'p_live', 'p_game', 'p_ui', 'p_panels', 'p_ai', 'p_events', 'p_plan', 'p_space', 'p_advice', 'p_regs', 'p_demo', 'p_i18n', 'p_sound', 'p_main', 'p_ux', 'p_save', 'p_qr', 'p_hos', 'p_film', 'p_real', 'p_rain']
 THREE = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>'
 GAME_BODY = ('<div id="view"></div><div id="hud" hidden></div><div id="panel" class="glass" hidden></div><div id="toasts"></div>'
              '<div id="title" hidden></div><div id="sbWrap" hidden><div class="sbback"><button class="pill" data-act="sbBack">返主選單</button></div><div class="sb" id="sb"></div></div>'

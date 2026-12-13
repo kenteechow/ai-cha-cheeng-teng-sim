@@ -550,3 +550,6 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .fclg .lo::before { background: var(--cash-out); } .fclg .mid::before { background: var(--series-1); } .fclg .hi::before { background: var(--cash-in); }
 .fca { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
 .fca > div { display: flex; flex-direction: column; gap: 2px; }
+
+/* ── v0.17 落雨 ── */
+.tl-name .rainc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--series-1) 26%, transparent); color: var(--text-primary); white-space: nowrap; cursor: help; }

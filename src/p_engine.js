@@ -38,6 +38,17 @@ var FX = {
   reviewH: { svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
 };
 
+/* v0.17 落雨：邊日落、幾點落到幾點，由種子同日子決定（純函數，唔用引擎 rng，次序唔會變）。
+   每月有雨日數參考天文台 1991–2020 月平均（≥0.1 毫米，約數）；只計約六成係「明顯影響生意」嘅雨（示範估算）。 */
+var RAIN_DAYS = [6, 9, 11, 12, 15, 19, 18, 17, 15, 8, 6, 5];
+function rainOf(seed, day) {
+  var mo = +isoOf(day).slice(5, 7), p = RAIN_DAYS[mo - 1] / 30 * 0.6;
+  if (RS(seed * 7 + 3, day) >= p) return null;
+  var from = 6 + Math.floor(RS(seed * 7 + 5, day) * 15 * 2) / 2, dur = 1.5 + Math.floor(RS(seed * 7 + 9, day) * 10) / 2;
+  return { from: from, to: Math.min(24, from + dur), heavy: RS(seed * 7 + 11, day) > 0.72 };
+}
+/* 時段同雨重疊幾多（0–1），大雨當 1.4 倍 */
+function rainOverlap(rn, a, b) { if (!rn) return 0; var o = Math.max(0, Math.min(b, rn.to) - Math.max(a, rn.from)) / Math.max(0.5, b - a); return Math.min(1, o) * (rn.heavy ? 1.4 : 1); }
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
 function wk(m) { return m * 12 / 52; }
 function cloneJ(o) { return JSON.parse(JSON.stringify(o)); }
@@ -315,6 +326,7 @@ function shopStep(s) {
     if (r.notes.indexOf('停牌') >= 0 && !openToday && !why) why = '停牌';
     /* 逐日紀錄：遊戲用嚟一日一日播 */
     var rec = { day: day, iso: iso, dow: dow, hol: hol ? hol[0] : null, open: openToday, why: why, rev: 0, dine: 0, take: 0, lost: 0, slot: {}, on: [], cny: isCny };
+    var rainD = s.rainOn ? rainOf(s.wSeed || s.seed, day) : null; if (rainD) rec.rain = rainD; /* v0.17：冇 s.rainOn＝唔落雨（沙盒、平衡測試） */
     r.days.push(rec);
     if (!openToday) { r.closed++; continue; }
     var rev0 = r.revDine + r.revTake + r.revCorp, dine0 = r.dine, take0 = r.take, lost0 = r.lost;
@@ -356,8 +368,8 @@ function shopStep(s) {
       var from = Math.max(sl.from, s.shop.open.from), to = Math.min(sl.to, s.shop.open.to);
       var hrs = to - from; if (hrs < 1) continue; /* 唔夠一個鐘嘅時段當冇開 */
       var frac = hrs / (sl.to - sl.from);
-      /* 需求 */
-      var segD = {}, dSum = 0;
+      /* 需求；落雨：散客少 18%、熟客少 6%（按時段同雨重疊比例，示範估算） */
+      var segD = {}, dSum = 0, rf = rainOverlap(rainD, from, to), rainR = 1 - 0.06 * rf, rainW = 1 - 0.18 * rf;
       for (var gi = 0; gi < SEGS.length; gi++) {
         var g = SEGS[gi], mix = g.mix[sl.id]; if (!mix) { segD[g.id] = 0; continue; }
         var fwd = 7 / (5 + 2 * g.we), dayF = weekendish ? g.we * fwd : fwd;
@@ -371,7 +383,7 @@ function shopStep(s) {
         var wb = walkMult;
         if (s.twoDish && (sl.id === 'lu' || sl.id === 'din') && g.id !== 'fam' && g.id !== 'stu' && g.id !== 'tour') wb *= 0.86;
         var walk = (s.walk[g.id] * gm.walk + gm.add) * dayF * mix * wb * pf * gs.walk * (SP.walk[g.id] || 1);
-        var dmd = (reg + walk) * frac * (1 + (rng() - 0.5) * 0.16) * tyMult;
+        var dmd = (reg * rainR + walk * rainW) * frac * (1 + (rng() - 0.5) * 0.16) * tyMult;
         if (sl.id === 'tea' || sl.id === 'din') dmd *= 1 + offB;
         segD[g.id] = dmd; dSum += dmd;
       }
@@ -383,6 +395,7 @@ function shopStep(s) {
       var platO = s.platOn ? s.take.plat * tShare * takeDay * walkMult * (1 - platShift) * (s.twoDish ? 0.92 : 1) : 0;
       var ownO = s.take.own * tShare * takeDay * ownMult * (0.8 + 0.4 * s.rep / 100) + (s.platOn ? s.take.plat * tShare * takeDay * platShift * 0.8 : 0);
       platO *= SP.take; ownO *= SP.take; /* 打包位：車手唔使等，外賣多啲 */
+      if (rf) { platO *= 1 + 0.22 * rf; ownO *= 1 + 0.15 * rf; } /* 落雨外賣多（示範估算） */
       if (!s.platOn) ownO += s.take.plat * tShare * 0.25 * ownMult;
       var corpO = (sl.id === 'bf' && !weekendish) ? corpPerDay : 0;
       /* 每位客要嘅分鐘 */

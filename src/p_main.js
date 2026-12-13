@@ -49,6 +49,7 @@ function startGame(op) {
 function resumeGame(saved) {
   G = saved; G.title = false; G.modal = null; G.view = 'me';
   if (G.s) ensureShop(G.s);
+  if (G.s && G.s.rainOn == null) { G.s.rainOn = true; if (G.ctl) { G.ctl.rainOn = true; G.ctl.wSeed = G.s.seed; } } /* v0.17：舊存檔下星期起會落雨 */
   if (!G.wk.days[G.d]) { safeCall('weekEnd', weekEnd); if (!G.wk.days[G.d]) { G.d = 0; G.t = 0; } } /* 舊存檔卡咗喺週尾：先行完個週尾 */
   el('title').hidden = true;
   enterGame();
