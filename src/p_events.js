@@ -120,7 +120,7 @@ var EVENTS = [
     ] },
   { id: 'rivalCut', cd: 20, w: 1, title: '連鎖冰室減價',
     when: function (s) { return s.week > 4; },
-    vars: ['對面「大快活冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
+    vars: ['對面「好快趣冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
     ai: '「時段定價」L2 會建議淡時優惠，唔使全日減價。',
     choices: [
       { label: '跟減早餐 $3', pro: '保住早餐客', con: '早餐平均消費跌', fn: function (s) { s.shop.price.bf -= 3; return '早餐平均消費 −$3'; } },

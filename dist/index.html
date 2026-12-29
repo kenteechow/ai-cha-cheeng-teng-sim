@@ -3351,7 +3351,7 @@ function buildStreet(shopW) {
   var oppG = STREET.oppG = vxGroup(root), oppUp = STREET.oppUp = vxGroup(root), farG = STREET.farG = vxGroup(root);  /* 鏡頭走到佢哋後面時會隱藏，唔會遮住自己間舖 */
   for (var k = -5; k <= 5; k++) {
     var ox = k * 6.3, nb = NEIGHBORS[(k + 13) % NEIGHBORS.length];
-    var sh = neighborShop(oppG, ox, 16.2, k === 1 ? { name: '吉舖招租', bg: '#9a9a9a', fg: '#ffffff', inside: 'empty', col: '#bdbdbd' } : k === -2 ? { name: '大快活冰室', bg: '#c4452b', fg: '#fff5d6', inside: 'noodle', col: '#f3e2c8', chain: true } : nb, 6, true, 20 + k);
+    var sh = neighborShop(oppG, ox, 16.2, k === 1 ? { name: '吉舖招租', bg: '#9a9a9a', fg: '#ffffff', inside: 'empty', col: '#bdbdbd' } : k === -2 ? { name: '好快趣冰室', bg: '#c4452b', fg: '#fff5d6', inside: 'noodle', col: '#f3e2c8', chain: true } : nb, 6, true, 20 + k);
     STREET.opp.push(sh);
     tongLau(oppUp, ox, 16.2, 6, 10, 6 + ((k * 5 + 11) % 4), FACADE[(k + 12) % FACADE.length], true);
   }
@@ -5430,7 +5430,7 @@ var EVENTS = [
     ] },
   { id: 'rivalCut', cd: 20, w: 1, title: '連鎖冰室減價',
     when: function (s) { return s.week > 4; },
-    vars: ['對面「大快活冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
+    vars: ['對面「好快趣冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
     ai: '「時段定價」L2 會建議淡時優惠，唔使全日減價。',
     choices: [
       { label: '跟減早餐 $3', pro: '保住早餐客', con: '早餐平均消費跌', fn: function (s) { s.shop.price.bf -= 3; return '早餐平均消費 −$3'; } },
