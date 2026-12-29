@@ -67,5 +67,8 @@ ok(rc.c.priceIdx === rc.s.priceIdx && rc.c.shop.open.to === rc.s.shop.open.to, '
   var g = 0, b = 0, z = 0; [5, 6].forEach(function (sd) { g += yr('B', sd, plan()); b += yr('B', sd, plan('less')); z += yr('B', sd); });
   ok(g > z && b < z, '做啱應該賺、全部亂減份量應該蝕：' + [g - z, b - z].map(Math.round));
 })();
-console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（12 組）');
+/* 13. v0.19：每級寫明硬件（或者點解唔使），硬件錢包喺建置費入面；L3 出錯同成本高過 L2 */
+DEPTS.forEach(function (d) { ok(d.levels.length === 3, d.id + ' 要三級'); d.levels.forEach(function (L, i) { ok(L.hw && (L.hw.length || L.hwNote), d.id + ' L' + (i + 1) + ' 冇寫硬件'); ok(hwCost(L) <= L.setup, d.id + ' L' + (i + 1) + ' 硬件貴過建置費'); }); ok(d.levels[2].fee > d.levels[1].fee, d.id + ' L3 月費應該高過 L2'); });
+for (var ek in FX.aiErr) ok(FX.aiErr[ek][3] > FX.aiErr[ek][2], ek + ' L3 出錯應該高過 L2');
+console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（13 組）');
 process.exit(fails.length ? 1 : 0);

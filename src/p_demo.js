@@ -9,7 +9,7 @@ var DEMO_STEPS = [
   { cap: '「生意 › 今日」逐個鐘睇：午市翻枱最快，但走客都最多。問題唔係冇客，係接唔切。', run: function () { openPanel('biz', 'today'); } },
   { cap: '做完一個星期，左上角顧問用一句話講：邊個時段、邊個崗位做唔切，走咗幾多客，大約幾多錢。', run: function () { closePanel(); demoWeeks(1); demoGo(12.5 * 60); camReset(); } },
   { cap: '「報告 › 回本比較」：同一個開局，每個做法各自試 12 個星期，計建置費、每週多賺、幾耐回本。加人同請替更唔一定抵。', run: function () { openPanel('report', 'pay'); } },
-  { cap: '揀回本最快嗰個：「落單」L2，後生客掃碼，長者照舊叫伙記；再加「出單排序」L2 幫廚房排次序。', run: function () { var s = G.s; deployAI(s, 'ord', 2); deployAI(s, 'kds', 2); s.qr = 'mixed'; openPanel('ai', 'over'); } },
+  { cap: '揀回本最快嗰個：「落單」L2，後生客掃碼，長者照舊叫伙記；再加「出單排序」L2 排次序，未落鑊嘅同款單先一齊炒。', run: function () { var s = G.s; deployAI(s, 'ord', 2); deployAI(s, 'kds', 2); s.qr = 'mixed'; openPanel('ai', 'over'); } },
   { cap: '快進四週：AI 要兩三週部署，上線頭四週係磨合期，效率由一半慢慢升到足額。', run: function () { closePanel(); demoWeeks(5); demoGo(12.5 * 60); } },
   { cap: '午市再睇：排隊少咗、走客少咗。慳出嚟嘅時間變成「做得切」，先至係錢。', run: function () { openPanel('biz', 'today'); } },
   { cap: '對面開咗兩餸飯，$35 起。「生意 › 熟客」：每個名代表一班街坊。熟客通常畀兩三次機會，之後慢慢少咗嚟，唔會講點解。', run: function () { var s = G.s; s.twoDishWeek = s.week; s.twoDish = true; if (W3.ready && typeof openTwoDish === 'function') openTwoDish(); closePanel(); demoWeeks(2); openPanel('biz', 'regs'); } },

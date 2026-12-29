@@ -14,7 +14,7 @@ var EN_DICT = {
   '生意': 'Business', 'AI 部署': 'AI', '員工': 'Staff', '財務': 'Finance', '經營策略': 'Strategy', '日誌': 'Log', '報告': 'Reports', '設定': 'Settings',
   '現金': 'Cash', '今日客人': "Today's customers", '口碑': 'Reputation', '人手': 'Staff on duty', '本月盈虧（預計）': 'This month (est.)', '而家返緊工': 'working now', '按本月已過週數推算': 'projected from weeks so far',
   '暫停': 'Pause', '目標': 'Goal', '本週工時': 'Hours this week', '樓上：': 'Upstairs: ', '自動': 'Auto', '顯示': 'Show', '半透明': 'See-through', '收起': 'Hide', '建築外觀': 'Building view', '重設視角': 'Reset camera',
-  '總覽': 'Overview', '節省時間': 'Save time', '增加收入': 'Earn more', '慳成本': 'Cut costs', '顧問': 'Advisor', 'AI 嘅一日': "AI's day", 'AI 帳單': 'AI bill',
+  '總覽': 'Overview', '數位化': 'Digitised', '自動化': 'Automated', '節省時間': 'Save time', '增加收入': 'Earn more', '慳成本': 'Cut costs', '顧問': 'Advisor', 'AI 嘅一日': "AI's day", 'AI 帳單': 'AI bill',
   '今日': 'Today', '本週': 'This week', '熟客': 'Regulars', '外賣': 'Takeaway', '收入線': 'Revenue lines', '名單': 'Roster', '請人': 'Hire', '排班': 'Schedule', '每月經營': 'Monthly', '現金流': 'Cash flow', '貸款': 'Loans',
   '全部': 'All', '日結': 'Daily', '事件': 'Events', '你同隔籬': 'You vs next door', '年結': 'Year review', '落單': 'Ordering', '營業時間': 'Hours', '價錢': 'Prices', '入貨': 'Supplies', '自動做法': 'Auto-decisions', '宣傳': 'Promotion',
   '繼續': 'Continue', '開舖': 'Open shop', '開始': 'Start', '示範模式': 'Demo', '沙盒模擬器': 'Sandbox', '返主選單': 'Main menu', '繼續上次': 'Continue', '語言': 'Language', '背景音樂': 'Music', '音效': 'Sound effects', '開': 'On',

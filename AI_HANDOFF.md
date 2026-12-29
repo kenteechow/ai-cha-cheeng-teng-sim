@@ -48,3 +48,4 @@
 35. 改 `PLATE_ACT` 之後要確認「做啱賺、全部亂減份量蝕」（`engine_test` 第 12 組），唔係就冇咗判斷意義。
 36. 加 PointLight 之前諗清楚：Lambert 每盞燈每幀都計，亮度 0 都計。畫質分級喺 `p_gfx.js`，佢包住 `render3D`、`buildWorld`、`openSettings`，要排喺 GAME 最尾。
 37. 瀏覽器測試逐個跑，唔好並行（用戶要求）。`game_smoke_lib` 會放慢主循環（約 15 幀）、每 3 秒先真畫一次、用低畫質；要驗每幀畫面（錄片）就用 `open_game(..., render_ms=0)`，要靚圖就設環境變數 `GFX=hi`。
+38. AI 每級一定要有 `hw` 或者 `hwNote`，硬件錢要包喺 `setup`（`engine_test` 第 13 組）。L3 一定要貴過、易錯過 L2。`ai: 1` 只係講有冇用 AI 模型，唔等於 agentic。總覽「升級一覽」1100×680 要唔使捲（`v05_test`），長嘢放「硬件配合」頁。

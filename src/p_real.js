@@ -38,7 +38,7 @@ function orderSteps(s) {
   function who(lv, ai3) { return lv <= 0 ? ['人做', 'h'] : lv === 1 ? ['人＋工具', 'h'] : ai3 && lv >= 3 ? ['AI 做、人覆核', 'a'] : ['人＋AI', 'a']; }
   var dine = [
     { t: '落單', now: ordNow, base: FX.ordMin[0], w: voice ? ['AI 做、人覆核', 'a'] : qr ? ['客自己掃碼、人覆核', 'a'] : who(ordLv), dept: 'ord', note: voice ? '語音落單：樓面只聽一次覆核' : qr ? '約一半客自己掃碼（長者照人手）' : '' },
-    { t: '廚房煮', now: kNow, base: sl.kMin, w: who(kdsLv), dept: 'kds', note: kdsLv ? '廚房出單屏排次序，少咗叫錯同等' : '' },
+    { t: '廚房煮', now: kNow, base: sl.kMin, w: who(kdsLv), dept: 'kds', note: kdsLv ? kdsLv >= 3 ? '鏡頭睇住邊隻鑊用緊，只郁未落鑊嘅單' : kdsLv === 2 ? '未落鑊嘅同款單先一齊炒' : '單入屏，師傅自己排' : '' },
     { t: '水吧沖飲品', now: sl.bMin * 0.72, base: sl.bMin * 0.72, w: ['人做', 'h'], note: '撞茶手勢 AI 做唔到' },
     { t: '上菜', now: 0.85, base: 0.85, w: ['人做', 'h'] },
     { t: '埋單', now: 0.3, base: 0.3, w: ['人做', 'h'] },

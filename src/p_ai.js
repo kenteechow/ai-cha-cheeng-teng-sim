@@ -1,8 +1,8 @@
 /* p_ai.js — AI 部署面板：總覽（三組）、節省時間、增加收入、慳成本、顧問、AI 嘅一日、AI 帳單。
    可以直接揀目標級（建置費＝中間幾級加埋）、可以降級同停用（月費即減、建置費唔退）、可以開關人工審核。 */
 var FX_TEXT = {
-  ord: function (l) { return ['每位客落單 1.0 分鐘；落錯單約 2%', '平板落單 0.9 分鐘；落錯單 1.5%', '願意掃碼嘅客 0.6 分鐘、落錯 0.6%；長者照人手', '語音落單 0.6 分鐘（連覆核）；記熟客老樣'][l]; },
-  kds: function (l) { return '廚房效率 ×' + FX.kEff[l].toFixed(2); },
+  ord: function (l) { return ['每位客落單 1.0 分鐘；落錯單約 2%', '平板落單 0.9 分鐘；落錯單 1.5%', '願意掃碼嘅客 0.6 分鐘、落錯 0.6%；長者照人手', '語音落單 ' + FX.ordMin[3] + ' 分鐘＋覆核 ' + FX.ordReviewMin + ' 分鐘；落錯 ' + (FX.ordVoiceErrRev * 100).toFixed(1) + '%（冇人覆就 ' + (FX.ordErr[3] * 100).toFixed(0) + '%）'][l]; },
+  kds: function (l) { return '廚房效率 ×' + FX.kEff[l].toFixed(2) + (l >= 2 ? '；估錯要重炒：每週約 ' + Math.round(FX.aiErr.kds[l] * 30) + '% 機會（冇審核 ' + Math.round(FX.aiErr.kds[l] * 100) + '%）' : ''); },
   rota: function (l) { return '排更行政 ×' + FX.adminMult[l] + (l >= 2 ? '；繁忙時段人手 +' + Math.round((FX.rotaCover[l] - 1) * 100) + '%' : '') + (l >= 3 ? '；辭職預警' : ''); },
   stock: function (l) { return '入貨盤點行政 ×' + FX.adminMult[l]; },
   acct: function (l) { return '做數行政 ×' + FX.adminMult[l]; },
@@ -30,10 +30,10 @@ var FX_SHORT = {
 };
 /* 對客人嘅效果（每個崗位每級） */
 var CUST_FX = {
-  ord: ['等落單', '少少快啲', '掃碼唔使等伙記；長者照舊叫人', '長者講一句就得；記得老樣'], kds: ['出餐等候', '出餐快少少', '同款併炒，午市快啲', '預先備料，講得出幾耐有得食'],
+  ord: ['等落單', '少少快啲', '掃碼唔使等伙記；長者照舊叫人', '長者講一句就得；記得老樣'], kds: ['出餐等候', '出餐快少少', '未落鑊嘅同款一齊炒，午市快啲', '講得出幾耐有得食；偶然認錯要重炒'],
   msg: ['電話成日冇人聽', '營業時間自動覆', '訊息即覆、負評有草稿', '電話都有 AI 接'], own: ['打電話叫外賣', 'WhatsApp 睇餐牌', 'WhatsApp 即落單即俾錢', '熟客講老樣就得'],
-  crm: ['熟客走咗先知', '印仔卡', '少咗嚟會亮黃燈', '紅燈即刻送優惠'], soc: ['冇人知你', '偶然有帖', '每日餐牌圖', '短片＋小紅書版'], svc: ['遊客睇唔明餐牌；要企喺門口等位', '有普通話英文餐牌，術語有圖', '取號之後去行吓，到位 WhatsApp 叫', '樓面記得你少甜走蔥'],
-  price: ['下午茶固定', '固定下午茶餐', '淡時優惠', '落雨外賣優惠'], hyg: ['紙本紀錄', '紙本紀錄', '雪櫃壞即知', '巡查文件一鍵出']
+  crm: ['熟客走咗先知', '報電話就儲到印', '少咗嚟會亮黃燈', '按你口味送優惠，唔會亂傳'], soc: ['冇人知你', '偶然有帖', '每日餐牌圖', '短片＋小紅書版'], svc: ['遊客睇唔明餐牌；要企喺門口等位', '有普通話英文餐牌，術語有圖', '取號之後去行吓，到位 WhatsApp 叫', '樓面記得你少甜走蔥；趕時間就唔推銷'],
+  price: ['下午茶固定', '固定下午茶餐', '淡時優惠', '落雨外賣優惠'], hyg: ['紙本紀錄', '電子紀錄', '雪櫃壞即知', '分到冇閂門定壞機，即刻叫人整']
 };
 function lvPips(l) { return '<span class="pips">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= l ? 'on' : '') + '"></i>'; }).join('') + '</span>'; }
 function pendOf(s, id) { return s.pending.filter(function (p) { return p.id === id; })[0]; }
@@ -43,8 +43,10 @@ defPanel('ai', {
   render: function (sub) {
     var s = G.s;
     if (sub === 'over') {
+      var hwOn = PANEL.aiOver === 'hw', tog = '<div class="chips ovtog"><button class="chip' + (hwOn ? '' : ' on') + '" data-act="aiOver" data-v="up">升級一覽</button><button class="chip' + (hwOn ? ' on' : '') + '" data-act="aiOver" data-v="hw">硬件配合：每項要加乜</button>';
+      if (hwOn) return tog + '</div>' + lvLegend() + hwHTML(s);
       var fee = 0; DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l) fee += d.levels[l - 1].fee; });
-      return '<p class="ovhead" title="撳崗位名睇 L1／L2／L3 並排比較；可以直接跳級，建置費＝中間幾級加埋，每跳一級多一週部署">現金 <b>' + $m(cashNow('me')) + '</b>・用緊 <b>' + DEPTS.filter(function (d) { return lvOf(s, d.id); }).length + '／' + DEPTS.length + '</b> 個崗位・AI 月費 <b>' + $m(fee * (s.aiFeeMult || 1)) + '</b>・部署中 <b>' + s.pending.length + '</b></p>' +
+      return tog + '<p class="ovhead" title="撳崗位名睇 L1／L2／L3 並排比較；可以直接跳級，建置費＝中間幾級加埋，每跳一級多一週部署">現金 <b>' + $m(cashNow('me')) + '</b>・用緊 <b>' + DEPTS.filter(function (d) { return lvOf(s, d.id); }).length + '／' + DEPTS.length + '</b> 個崗位・AI 月費 <b>' + $m(fee * (s.aiFeeMult || 1)) + '</b>・部署中 <b>' + s.pending.length + '</b></p></div><p class="fine ovleg">L1 數位化（多數茶記已有）・L2 自動化（跟規則行）・L3 Agentic（AI 自己決定下一步）</p>' +
         '<div class="ovgrid">' + [['time'], ['earn', 'cut']].map(function (col) { return '<div class="ovcol">' + col.map(function (k) {
           return '<div class="card grp"><div class="row"><b>' + KIND_NAME[k] + '</b><span class="fine">' + grpLine(k) + '</span></div>' +
             DEPTS.filter(function (d) { return d.kind === k; }).map(function (d) { return overRow(s, d); }).join('') + '</div>';
@@ -61,6 +63,32 @@ defPanel('ai', {
     return '';
   }
 });
+/* 三級定義 */
+function lvLegend() {
+  return '<div class="lvleg">' + [1, 2, 3].map(function (i) { return '<div><b>L' + i + ' ' + LV_INFO[i].name + '</b><span>' + h(LV_INFO[i].text) + '</span></div>'; }).join('') + '</div>';
+}
+function hwLine(L) { return L.hw.length ? L.hw.map(function (x) { return x[0] + (x[1] > 1 ? ' ×' + x[1] : ''); }).join('、') : '唔使（' + L.hwNote + '）'; }
+/* 總覽：每個崗位每一級要新增咩硬件、幾錢、點解要 */
+function hwHTML(s) {
+  return '<div class="card hwt"><b>硬件配合：每個項目要加啲乜</b><p class="fine">硬件錢已經包喺建置費入面，跳級就要將中間幾級嘅硬件一齊買。價錢係示範估算，未計送貨同保養。「空間 › 智能設備」嗰幾件係另外買，唔會抵扣。</p>' +
+    ['time', 'earn', 'cut'].map(function (k) {
+      return '<h4>' + KIND_NAME[k] + '</h4>' + DEPTS.filter(function (d) { return d.kind === k; }).map(function (d) {
+        var l = lvOf(s, d.id);
+        return '<div class="hwr"><button class="lnk" data-act="aiOpen" data-v="' + d.id + '"><b>' + d.seal + '</b> ' + d.name + '</button>' + d.levels.map(function (L, i) {
+          var c = hwCost(L);
+          return '<div class="hwc' + (i < l ? ' has' : '') + '"><span class="hwh"><b>L' + (i + 1) + ' ' + LV_INFO[i + 1].name + '</b><span class="num">' + (i < l ? '已有' : c ? $m(c) : '$0') + '</span></span>' +
+            (L.hw.length ? L.hw.map(function (x) { return '<span class="hwi"><b>' + h(x[0]) + (x[1] > 1 ? ' ×' + x[1] : '') + '</b>　' + $m(x[1] * x[2]) + '<i>' + h(x[3]) + '</i></span>'; }).join('') : '<span class="hwi"><b>唔使加</b><i>' + h(L.hwNote) + '</i></span>') + '</div>';
+        }).join('') + '</div>';
+      }).join('');
+    }).join('') + '</div>';
+}
+/* 出單排序：邊張單可以一齊炒 */
+function mergeHTML() {
+  return '<div class="card mrg"><b>同款單幾時先可以一齊炒</b><p class="fine">例：A 單、C 單、D 單都係干炒牛河。</p>' +
+    [['A 單已經落鑊，C 單先到', '唔併。C 單另開一鑊，唔係就會有啲過熟、有啲未熟。'], ['C 單、D 單都未落鑊', '可以排埋一鑊，但唔可以超過嗰隻鑊嘅份數上限。'], ['D 單有特別要求（例如走蔥、少油）', '分開炒，或者由師傅決定。']].map(function (x) { return '<div class="erow"><span>' + x[0] + '</span><span>' + x[1] + '</span></div>'; }).join('') +
+    '<p class="fine"><b>系統點知 A 單落咗鑊？</b></p>' +
+    [1, 2, 3].map(function (i) { var L = DEPT.kds.levels[i - 1]; return '<div class="erow"><span>L' + i + ' ' + LV_INFO[i].name + '</span><span>' + ['唔知，靠師傅自己記', '師傅落鑊撳「開始」；唔記得撳就會估錯', '爐頭鏡頭自己睇；有油煙、蒸氣、撞色就會認錯，冇把握會問師傅'][i - 1] + '<br><i>硬件 ' + $m(hwCost(L)) + '・月費 ' + $m(L.fee) + '・每週重炒機會約 ' + Math.round(FX.aiErr.kds[i] * 30) + '%（冇審核 ' + Math.round(FX.aiErr.kds[i] * 100) + '%）</i></span></div>'; }).join('') + '</div>';
+}
 function grpLine(k) {
   var l = G.wk && G.wk.led; if (!l) return '';
   if (k === 'time') return '每週慳約 ' + Math.round(l.timeH) + ' 個鐘（唔係現金）';
@@ -74,7 +102,7 @@ function overRow(s, d) {
   var c = deployCost(d.id, l, nx);
   return '<div class="orow"><button class="lnk" data-act="aiOpen" data-v="' + d.id + '"><b>' + d.seal + '</b> ' + d.name + '</button>' + lvPips(l) +
     (l < 3 && !p ? '<button class="mini" data-act="aiDeploy" data-v="' + d.id + ':' + nx + '">升 L' + nx + (c ? ' · ' + $m(c) : '（免建置）') + '</button>' : '<span class="st">' + st + '</span>') +
-    '<span class="eff" title="' + h(l < 3 ? FX_TEXT[d.id](l) + ' → ' + FX_TEXT[d.id](nx) : FX_TEXT[d.id](3)) + '">' + (p ? '<span class="mbar sm"><b class="y" style="width:' + Math.round(prog * 100) + '%"></b></span>' : '<i>' + st + '</i>・') + (l < 3 ? '升下一級：' + FX_SHORT[d.id](l) + ' → ' + FX_SHORT[d.id](nx) : '最高級：' + FX_SHORT[d.id](3)) + '</span></div>';
+    '<span class="eff" title="' + h(l < 3 ? FX_TEXT[d.id](l) + ' → ' + FX_TEXT[d.id](nx) : FX_TEXT[d.id](3)) + '">' + (p ? '<span class="mbar sm"><b class="y" style="width:' + Math.round(prog * 100) + '%"></b></span>' : '<i>' + st + '</i>・') + (l < 3 ? '升下一級：' + FX_SHORT[d.id](l) + ' → ' + FX_SHORT[d.id](nx) + '・硬件 ' + (hwCost(d.levels[l]) ? $m(hwCost(d.levels[l])) : '唔使加') : '最高級：' + FX_SHORT[d.id](3)) + '</span>' + '</div>';
 }
 function roleHTML(s, d) {
   var l = lvOf(s, d.id), p = pendOf(s, d.id);
@@ -88,14 +116,14 @@ function roleHTML(s, d) {
   var cols = '<div class="lv3">' + d.levels.map(function (L, i) {
     var lv = i + 1, cost = lv > l ? deployCost(d.id, l, lv) : 0, wks = lv > l ? deployWeeks(d.id, l, lv) : 0, cur = lv === l;
     var can = !p && lv > l && G.s.cash >= cost, why = p ? '部署緊其他級' : lv <= l ? '' : G.s.cash < cost ? '現金唔夠：要 ' + $m(cost) + '，得 ' + $m(G.s.cash) : '';
-    return '<div class="lvc' + (cur ? ' cur' : '') + '"><div class="lvh"><b>L' + lv + '</b>' + (L.ai ? '<span class="tag2">AI</span>' : '<span class="tag2">工具</span>') + (cur ? '<span class="tag2 gold">而家</span>' : '') + '</div>' +
+    return '<div class="lvc' + (cur ? ' cur' : '') + '"><div class="lvh"><b>L' + lv + '</b>' + '<span class="tag2">' + LV_INFO[lv].name + '</span>' + (cur ? '<span class="tag2 gold">而家</span>' : '') + '</div>' +
       '<b class="lt">' + h(L.title) + '</b><p class="fine"><b>工具：</b>' + h(L.tools) + '</p><p class="fine"><b>流程：</b>' + h(L.flow) + '</p><p class="fine"><b>人工把關：</b>' + h(L.guard) + '</p><p class="fine"><b>照住做：</b>' + h(L.steps) + '</p>' +
-      '<p class="fine">建置 ' + $m(L.setup) + '・月費 ' + $m(L.fee) + '・' + L.weeks + ' 週</p><p class="fine eff2">' + h(FX_TEXT[d.id](lv)) + '</p>' +
+      '<p class="fine"><b>新增硬件：</b>' + h(hwLine(L)) + '</p><p class="fine">建置 ' + $m(L.setup) + (hwCost(L) ? '（硬件 ' + $m(hwCost(L)) + '）' : '') + '・月費 ' + $m(L.fee) + '・' + L.weeks + ' 週</p><p class="fine eff2">' + h(FX_TEXT[d.id](lv)) + '</p>' +
       (lv > l ? '<button class="btn sm' + (can ? ' pri' : '') + '" data-act="aiDeploy" data-v="' + d.id + ':' + lv + '"' + (can ? '' : ' disabled title="' + h(why) + '"') + '>用 L' + lv + ' · ' + $m(cost) + ' · ' + wks + ' 週</button>' + (why && !can ? '<p class="fine warn">' + h(why) + '</p>' : '') : '') + '</div>';
   }).join('') + '</div>';
   var cx = CUST_FX[d.id];
   var eff = '<div class="card"><b>效果比較</b>' + [0, 1, 2, 3].map(function (i) { return '<div class="erow' + (i === l ? ' cur' : '') + '"><span>' + (i ? 'L' + i : '冇 AI') + '</span><span>' + h(FX_TEXT[d.id](i)) + (cx ? '<br><i>客人：' + h(cx[i]) + '</i>' : '') + '</span></div>'; }).join('') + beforeAfter(s, d) + '</div>';
-  return head + cols + eff;
+  return head + cols + (d.id === 'kds' ? mergeHTML() : '') + eff;
 }
 /* 部署前 4 週 → 最近 4 週（實際）；唔可以全部歸因於 AI */
 function beforeAfter(s, d) {
@@ -106,6 +134,7 @@ function beforeAfter(s, d) {
   return '<p class="fine"><b>部署前 4 週 → 最近 4 週（實際）</b></p>' + rows.map(function (r) { return '<div class="erow"><span>' + r[0] + '</span><span class="num">' + av(bef, r[1]).toFixed(r[2]) + ' → ' + av(aft, r[1]).toFixed(r[2]) + '</span></div>'; }).join('') + '<p class="fine">呢啲變化唔可以全部歸因於 AI：同期仲有季節、對手、員工變動。</p>';
 }
 ACT.aiOpen = function (b) { var d = DEPT[b.dataset.v]; PANEL.aiFocus = d.id; openPanel('ai', d.kind); };
+ACT.aiOver = function (b) { PANEL.aiOver = b.dataset.v; renderPanel(true); };
 ACT.aiFocus = function (b) { PANEL.aiFocus = b.dataset.v; renderPanel(true); };
 ACT.aiReview = function (b) { var id = b.dataset.v; G.s.review[id] = !G.s.review[id]; logMsg('AI', DEPT[id].name + (G.s.review[id] ? ' 開咗人工審核' : ' 關咗人工審核（慳時間，但較易出錯）'), 'ai'); renderPanel(true); };
 ACT.aiCancel = function (b) { cancelDeploy(G.s, b.dataset.v); logMsg('AI', '取消部署：' + DEPT[b.dataset.v].name + '（建置費唔退）', 'ai'); renderPanel(true); };
@@ -125,10 +154,10 @@ function doDeploy(id, to) {
 /* 部署前提醒後果：錢、值唔值（試算）、員工、客人、風險、要人做咩 */
 var AI_HIT = { ord: ['floor', 'cashier', 'captain'], kds: ['cook'], msg: ['cashier'], rota: ['captain'], svc: ['floor', 'captain'], own: ['cashier'], stock: [], train: [] };
 var AI_RISK = {
-  ord: '長者唔肯掃碼：要揀「後生客掃碼、長者照人手」；AI 有時好有信心咁讀錯單', kds: '師傅唔跟次序就冇用；系統壞咗要識轉返人手', rota: '排錯法定假日補假會被投訴；最後要老闆批',
-  stock: 'L3 自動落貨冇人批，可能一次落多咗貨', acct: '帳目要會計師年結覆核', hyg: '感應器只係提醒，清潔仍然要人做', msg: '負評回覆要人批，唔係會越回越嬲',
+  ord: '長者唔肯掃碼：要揀「後生客掃碼、長者照人手」；午市嘈，語音會聽錯，冇人覆錯得多過人手', kds: '已經落鑊嘅單唔可以再併。L2 靠師傅撳「開始」，唔記得撳就會估錯；L3 鏡頭有油煙蒸氣會認錯，要重炒。成本同出錯都高過 L2', rota: '排錯法定假日補假會被投訴；放假時間成日被 AI 搵返工，員工會反感',
+  stock: 'L3 自動落貨冇人批，可能一次落多咗貨', acct: '帳目要會計師年結覆核', hyg: '感應器只係提醒，清潔同搬貨仍然要人做', msg: '負評回覆要人批，唔係會越回越嬲',
   own: '要有人宣傳先有單；冇付款嘅單要人覆', crm: '熟客資料要客人同意；有人會問「點解你有我電話」', soc: '餐牌圖價錢出錯要照價賣', svc: '推介太多客會嫌煩；長者唔好推',
-  price: '減得太多熟客會等優惠先嚟', corp: '大單交唔切會失信', waste: '預製量要師傅睇過', buy: '轉平價供應商要試貨', power: '雪櫃唔可以關', train: '有請新人先有用'
+  price: '減得太多熟客會等優惠先嚟；價錢改得密，客會覺得唔公道', corp: '大單交唔切會失信', waste: '預製量要師傅睇過；鏡頭會認錯撈埋一齊嘅廚餘', buy: '轉平價供應商要試貨', power: '雪櫃唔可以關；爐火一定要人開人熄', train: '有請新人先有用'
 };
 function aiTrial(id, from, to) {
   var s = G.s, base = cloneJ(s); base.cf = false; base.log = []; base.hist = base.hist.slice(-4);
@@ -145,10 +174,11 @@ function aiConfirm(id, from, to) {
   var like = ppl.filter(function (p) { return p.trait && /識 WhatsApp|大學生|想學嘢/.test(p.trait.join('')); }).map(function (p) { return p.name; });
   var old = ppl.filter(function (p) { return p.trait && /唔識電腦|想退休/.test(p.trait.join('')); }).map(function (p) { return p.name; });
   var err = FX.aiErr[id] ? FX.aiErr[id][to] : 0;
-  var bad = tr.d26 < 0;
+  var bad = tr.d26 < 0, hwNew = d.levels.slice(from, to), hwAll = hwNew.reduce(function (a, L) { return a + hwCost(L); }, 0);
   var html = '<p class="story">' + h(d.name) + ' L' + to + '：' + h(Lv.title) + '</p>' +
-    '<div class="chs"><div class="ch"><b>錢</b><span>建置 ' + $m(cost) + '・月費 ' + $m(feeNow) + ' → ' + $m(Lv.fee) + '・' + wks + ' 週後上線；頭 4 週磨合期，效果由一半慢慢升</span></div>' +
+    '<div class="chs"><div class="ch"><b>錢</b><span>建置 ' + $m(cost) + (hwAll ? '（硬件 ' + $m(hwAll) + '）' : '') + '・月費 ' + $m(feeNow) + ' → ' + $m(Lv.fee) + '・' + wks + ' 週後上線；頭 4 週磨合期，效果由一半慢慢升</span></div>' +
     '<div class="ch' + (bad ? ' badc' : '') + '"><b>值唔值（用你間舖而家嘅狀態試算，已扣建置費）</b><span class="' + (tr.d12 < 0 ? 'con' : 'pro') + '">12 週：' + $m(tr.d12, true) + '</span><span class="' + (tr.d26 < 0 ? 'con' : 'pro') + '">26 週：' + $m(tr.d26, true) + '</span>' + (bad ? '<span class="con">按你而家嘅規模，呢級未必抵；可以先上低一級，或者等生意多啲先升。</span>' : '') + '</div>' +
+    '<div class="ch"><b>要加嘅硬件</b><span>' + h(hwAll ? hwNew.filter(function (L) { return L.hw.length; }).map(hwLine).join('、') : '唔使加') + '</span></div>' +
     '<div class="ch"><b>員工</b><span>' + (ppl.length ? '受影響：' + h(ppl.map(function (p) { return p.name; }).join('、')) : '冇人工作直接被取代') + '</span>' + (worry.length ? '<span class="con">' + h(worry.join('、')) + ' 怕 AI：士氣會跌，可能問你「係咪要炒人」</span>' : '') + (old.length ? '<span class="con">' + h(old.join('、')) + ' 未必識用：要安排教</span>' : '') + (like.length ? '<span class="pro">' + h(like.join('、')) + ' 鍾意新嘢，可以教其他人</span>' : '') + '</div>' +
     '<div class="ch"><b>客人</b><span>' + h((CUST_FX[id] || [])[to] || d.effect) + '</span></div>' +
     '<div class="ch"><b>風險同要人做嘅嘢</b><span>' + h(AI_RISK[id] || '') + '</span><span>人工把關：' + h(Lv.guard) + '</span>' + (err ? '<span class="con">冇人工審核：每週約 ' + Math.round(err * 100) + '% 機會出錯（有審核約 ' + Math.round(err * 30) + '%），每次賠約 ' + $m(FX.aiErrCost[id]) + '</span>' : '') + '</div></div>';
@@ -210,7 +240,7 @@ function aiDayHTML() {
   if (L.ord >= 2 && bf) items.push([o.from * 60 + 45, '落', 'L' + L.ord, '早餐 QR 落單 ' + Math.round(bf.s * 0.35) + ' 張；「同上次一樣」' + Math.round(R(2) * 3 + 1) + ' 張轉人覆', '長者照舊叫伙記落單']);
   if (L.msg >= 2) items.push([10.5 * 60, '覆', 'L' + L.msg, '覆咗 ' + Math.round(R(3) * 12 + 6) + ' 個訊息（訂位、營業時間、外賣）', '一個負評出咗草稿，等老闆批']);
   if (L.own >= 2 && lu) items.push([11.8 * 60, '外', 'L' + L.own, '自家 WhatsApp 外賣收咗 ' + Math.round(lu.own) + ' 單，全部已俾錢', '冇付款嗰張轉人手覆']);
-  if (L.kds >= 2 && lu) items.push([12.6 * 60, '廚', 'L' + L.kds, '午市 ' + Math.round(lu.s) + ' 張單按爐頭排次序，併咗 ' + Math.round(lu.s * 0.12) + ' 次同款', '師傅拖咗兩張急單上前']);
+  if (L.kds >= 2 && lu) items.push([12.6 * 60, '廚', 'L' + L.kds, '午市 ' + Math.round(lu.s) + ' 張單按爐頭排次序，未落鑊嘅同款併咗 ' + Math.round(lu.s * 0.06) + ' 次', L.kds >= 3 ? '鏡頭有 ' + Math.round(R(8) * 2 + 1) + ' 次睇唔清，問咗師傅' : '師傅拖咗兩張急單上前；已落鑊嘅單冇郁']);
   if (L.ord >= 3 && lu) items.push([12.9 * 60, '落', 'L3', '語音落單 ' + Math.round(lu.s * 0.4) + ' 張；有 ' + Math.round(R(4) * 2 + 1) + ' 張讀返確認時改咗', '樓面撳確認先出單']);
   if (L.price >= 2) items.push([14.6 * 60, '價', 'L' + L.price, '下午茶淡，推咗「凍飲 +$2」優惠', '老闆設咗最低價']);
   if (L.crm >= 2) items.push([15.2 * 60, '會', 'L' + L.crm, '有 ' + Math.round(R(5) * 4 + 1) + ' 位熟客兩星期冇嚟，亮咗黃燈', L.crm >= 3 ? '已自動送優惠（有上限）' : '老闆決定送唔送優惠']);

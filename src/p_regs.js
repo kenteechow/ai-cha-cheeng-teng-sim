@@ -60,13 +60,13 @@ function regsHTML() {
   var cards = G.named.list.map(function (c, i) {
     var today = (G.wk && G.wk.day0 || 0) + (G.d || 0), days = c.last ? today - c.last : null, L = light[c.st];
     var seen = c.st === 'gone' ? '已經 ' + (s.week - c.gone) + ' 個星期冇嚟' : days == null ? '今個星期未見過' : days <= 0 ? '今日嚟過' : days + ' 日前嚟過';
-    var why = c.bad ? (ai >= 1 ? 'AI 記低：' + c.why + (c.said ? '，佢講過「' + c.said + '」' : '') : '唔知點解少咗嚟（同佢傾兩句先知；AI 熟客會員會記低原因）') : '';
+    var why = c.bad ? (ai >= 1 ? (ai >= 2 ? '系統記低：' : '樓面記低：') + c.why + (c.said ? '，佢講過「' + c.said + '」' : '') : '唔知點解少咗嚟（同佢傾兩句先知；有熟客會員就會記低原因）') : '';
     var acts = c.st === 'gone' ? (c.called ? '<span class="fine">打過電話，佢去開第二間</span>' : ai >= 2 ? '<button class="btn sm" data-act="regCall" data-v="' + i + '">打電話問候（AI 有電話）</button>' : '<span class="fine">走咗就好難搵返；AI 熟客會員 L2 有電話可以問候</span>') :
       c.bad ? '<button class="btn sm" data-act="regTalk" data-v="' + i + '">同佢傾兩句（老闆半個鐘）</button><button class="btn sm" data-act="regTreat" data-v="' + i + '">送杯奶茶（$20）</button>' : '';
     return '<div class="card regc st-' + c.st + '"><div class="row"><span class="dot ' + c.st + '" aria-hidden="true"></span><b>' + h(c.name) + '</b><span class="fine">' + (SEGS.filter(function (g) { return g.id === c.seg; })[0] || {}).name + '・' + h(c.habit) + '</span><span class="lt">' + L[1] + '</span></div>' +
       '<p class="fine">通常一星期嚟 ' + c.freq + ' 次；' + seen + '。最介意：' + REG_CARE[c.care] + '；忍耐 ' + (c.chances - c.bad) + '／' + c.chances + ' 次。</p>' + (why ? '<p class="fine">' + h(why) + '</p>' : '') + (acts ? '<div class="row">' + acts + '</div>' : '') + '</div>';
   }).join('');
-  return '<p class="fine">呢幾個係你熟客入面嘅代表（每個代表大約 25 個同類熟客嘅情況）。熟客受咗兩三次氣就唔再嚟；冇事幾個星期會慢慢消氣。' + (ai ? '' : '而家冇 AI 熟客會員，只見到佢哋幾耐冇嚟，唔知原因。') + '</p>' + cards +
+  return '<p class="fine">呢幾個係你熟客入面嘅代表（每個代表大約 25 個同類熟客嘅情況）。熟客受咗兩三次氣就唔再嚟；冇事幾個星期會慢慢消氣。' + (ai ? '' : '而家冇熟客會員紀錄，只見到佢哋幾耐冇嚟，唔知原因。') + '</p>' + cards +
     '<p class="fine">參考：茶記老闆話「熟客都係畀 2、3 次機會你」；亦有老闆話熟客由星期一至五都嚟，變成一星期得一日。數字係示範估算。</p>';
 }
 ACT.regTalk = function (b) {

@@ -136,7 +136,7 @@ function checkGoal(s) {
    gain = 每週平均多賺（已扣月費、人工、電費）；payback = 建置費 ÷ gain（週）。AI 有上線時間同磨合期，所以頭幾週效果細。 */
 var PAYBACK = [
   { id: 'aiOrd', short: 'AI 落單', grp: 'AI', name: 'AI 落單 L2', note: '後生客掃碼落單，長者照叫伙記', ok: function (s) { return lvOf(s, 'ord') < 2; }, cost: function (s) { return deployCost('ord', lvOf(s, 'ord'), 2); }, apply: function (s) { deployAI(s, 'ord', 2); if (s.qr === 'manual') s.qr = 'mixed'; } },
-  { id: 'aiKds', short: 'AI 出單', grp: 'AI', name: 'AI 出單排序 L2', note: '廚房按時間同菜式排單', ok: function (s) { return lvOf(s, 'kds') < 2; }, cost: function (s) { return deployCost('kds', lvOf(s, 'kds'), 2); }, apply: function (s) { deployAI(s, 'kds', 2); } },
+  { id: 'aiKds', short: 'AI 出單', grp: 'AI', name: 'AI 出單排序 L2', note: '自動排次序，只併未落鑊嘅同款單', ok: function (s) { return lvOf(s, 'kds') < 2; }, cost: function (s) { return deployCost('kds', lvOf(s, 'kds'), 2); }, apply: function (s) { deployAI(s, 'kds', 2); } },
   { id: 'aiCrm', short: 'AI 會員', grp: 'AI', name: 'AI 熟客會員 L2', note: '熟客少咗嚟就提你', ok: function (s) { return lvOf(s, 'crm') < 2; }, cost: function (s) { return deployCost('crm', lvOf(s, 'crm'), 2); }, apply: function (s) { deployAI(s, 'crm', 2); } },
   { id: 'aiBuy', short: 'AI 格價', grp: 'AI', name: 'AI 入貨格價 L2', note: '幾間供應商比價', ok: function (s) { return lvOf(s, 'buy') < 2; }, cost: function (s) { return deployCost('buy', lvOf(s, 'buy'), 2); }, apply: function (s) { deployAI(s, 'buy', 2); } },
   { id: 'glass', short: '玻璃廚房', grp: '裝修', name: '透明玻璃廚房', note: '客睇到廚房，信心值 +12', ok: function (s) { ensureSpace(s); return s.shop.kit.view === 'wall'; }, cost: function () { return KVIEW.glass.cost; }, apply: function (s) { s.shop.kit.view = 'glass'; } },
