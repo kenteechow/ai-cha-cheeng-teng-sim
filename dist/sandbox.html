@@ -625,7 +625,8 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .hwi { display: block; margin-top: 2px; } .hwi i { display: block; font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
 @media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
 .mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
-/* v0.21 顧問 */
+.digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
+/* v0.23 顧問 */
 .gprog { display: flex; gap: 8px; align-items: baseline; width: 100%; margin: 4px 0 2px; padding: 3px 8px; border: 0; border-left: 4px solid var(--series-1); border-radius: 6px; background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .gprog b { white-space: nowrap; } .gprog.g-ok { border-left-color: var(--cash-in); } .gprog.g-warn { border-left-color: #f5b301; background: #f5b301; color: #221a00; } .gprog.g-bad { border-left-color: var(--cash-out); }
 .gcard { border-left: 4px solid var(--series-1); } .gcard.g-ok { border-left-color: var(--cash-in); } .gcard.g-warn { border-left-color: #f5b301; } .gcard.g-bad { border-left-color: var(--cash-out); }
@@ -635,7 +636,7 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 @media (max-width: 1560px) and (min-width: 861px) { html[lang=en] .hud-br { bottom: 72px; } html[lang=en] .dock { left: auto; right: 12px; transform: none; } } /* 英文掣長啲 */
 </style></head><body class=""><div class="sb" id="sb"></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.21.0';
+var VERSION = 'v0.23.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -1005,6 +1006,9 @@ OPENINGS.push({
   keepStaff: ['劉生', '強哥', 'Ben', '華姐', '阿珍', '阿美', '阿基', '黃姐', '阿 Ken'],
   goal: { text: '冇限期，示範用', weeks: 0, type: 'D' }
 });
+/* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
+   冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
+var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });
 
 /* ==== p_segs ==== */
@@ -1686,7 +1690,8 @@ function wk(m) { return m * 12 / 52; }
 function cloneJ(o) { return JSON.parse(JSON.stringify(o)); }
 
 /* ── 開新店 ── */
-function newShop(opId, seed) {
+/* dig＝開局已經數位化（START_L1 去到 L1）；自己有 aiStart 嘅開局（示範、自訂）唔受影響 */
+function newShop(opId, seed, dig) {
   var o = OPENING[opId], base = o.base ? OPENING[o.base] : o;
   var s = {
     v: 1, op: opId, seed: seed || 1, week: 0, day: 0,
@@ -1713,7 +1718,9 @@ function newShop(opId, seed) {
     if (a && b) s.rel.push({ a: a.id, b: b.id, t: x[2], why: x[3] || '', days: 0 });
   });
   if (o.aiStart) {
-    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99 }; }
+    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99, tw: 0 }; } /* tw：開局當啱啱調校過，唔好一開波就跌 40%（aiDrift） */
+  } else if (dig) {
+    s.dig = 1; START_L1.forEach(function (id) { s.ai[id] = { lv: 1, prev: 1, since: -99, tw: 0 }; });
   }
   ensureSpace(s);
   return s;

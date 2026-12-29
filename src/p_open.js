@@ -88,4 +88,7 @@ OPENINGS.push({
   keepStaff: ['劉生', '強哥', 'Ben', '華姐', '阿珍', '阿美', '阿基', '黃姐', '阿 Ken'],
   goal: { text: '冇限期，示範用', weeks: 0, type: 'D' }
 });
+/* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
+   冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
+var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });

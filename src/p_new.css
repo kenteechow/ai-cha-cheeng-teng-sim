@@ -589,7 +589,8 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .hwi { display: block; margin-top: 2px; } .hwi i { display: block; font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
 @media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
 .mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
-/* v0.21 顧問 */
+.digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
+/* v0.23 顧問 */
 .gprog { display: flex; gap: 8px; align-items: baseline; width: 100%; margin: 4px 0 2px; padding: 3px 8px; border: 0; border-left: 4px solid var(--series-1); border-radius: 6px; background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .gprog b { white-space: nowrap; } .gprog.g-ok { border-left-color: var(--cash-in); } .gprog.g-warn { border-left-color: #f5b301; background: #f5b301; color: #221a00; } .gprog.g-bad { border-left-color: var(--cash-out); }
 .gcard { border-left: 4px solid var(--series-1); } .gcard.g-ok { border-left-color: var(--cash-in); } .gcard.g-warn { border-left-color: #f5b301; } .gcard.g-bad { border-left-color: var(--cash-out); }

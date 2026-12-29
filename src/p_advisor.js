@@ -1,4 +1,4 @@
-/* p_advisor.js — v0.21「顧問」面板（dock 第二個，鍵 V）：解決方案、每週總結、目標進度。
+/* p_advisor.js — v0.23「顧問」面板（dock 第二個，鍵 V）：解決方案、每週總結、目標進度。
    · 問題由 weeklyAdvice（p_advice.js）搵；呢度每個問題畀 2–3 個方案，寫價錢同估計救返幾多客，一撳就照做。
    · 方案嘅 go(x) 係純狀態改動：試算（複製品）同真做（G.s）行同一個 go，所以估計同實際做嘅係同一件事。
    · 請人方案同「員工 › 建議聘請」用同一組種子同計法（REC_SEEDS、recTrim、recHire），兩邊數字一致。
@@ -165,11 +165,12 @@ function goalProg(s) {
     var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
     var ret = r1 / r0 * 100, dr = av(function (x) { return x.regsNew - x.regsLost; }) / r0 * 100, tp = all.reduce(function (a, r) { return a + r.profit; }, 0), dp = av(function (x) { return x.profit; });
     var fr = ret + dr * left, fp = tp + dp * left;
-    var s1 = ret < 85 || (H.length >= 4 && fr < 85) ? 'warn' : ret >= 85 ? 'ok' : 'go', s2 = tp < 0 || (H.length >= 4 && fp < 0) ? 'warn' : 'ok';
-    it.push({ name: '熟客留存', now: Math.round(ret) + '%', need: '要 85% 以上', pct: ret / 85, st: s1, note: H.length >= 4 ? '照最近 4 週咁走，年尾大約 ' + Math.max(0, Math.round(fr)) + '%' : '做滿 4 週先估到年尾' });
+    var K = typeof goalKeep === 'function' ? Math.round(goalKeep(g, s.dig) * 100) : 85; /* 留存目標：有 goalKeep 就跟佢（開局有冇 L1 會唔同） */
+    var s1 = ret < K || (H.length >= 4 && fr < K) ? 'warn' : ret >= K ? 'ok' : 'go', s2 = tp < 0 || (H.length >= 4 && fp < 0) ? 'warn' : 'ok';
+    it.push({ name: '熟客留存', now: Math.round(ret) + '%', need: '要 ' + K + '% 以上', pct: ret / K, st: s1, note: H.length >= 4 ? '照最近 4 週咁走，年尾大約 ' + Math.max(0, Math.round(fr)) + '%' : '做滿 4 週先估到年尾' });
     it.push({ name: '全年盈虧', now: $m(tp, true), need: '唔可以蝕', pct: tp >= 0 ? 1 : 0, st: s2, note: H.length >= 4 ? '照最近 4 週咁走，年尾大約 ' + $m(fp, true) : '做滿 4 週先估到年尾' });
     st = s1 === 'warn' || s2 === 'warn' ? 'warn' : 'ok';
-    why = s1 === 'warn' ? (ret < 85 ? '熟客留存已經低過 85%' : '照而家咁走熟客，年尾會低過 85%') : s2 === 'warn' ? (tp < 0 ? '今年到而家蝕緊錢' : '照而家咁蝕，年尾會變負數') : '';
+    why = s1 === 'warn' ? (ret < K ? '熟客留存已經低過 ' + K + '%' : '照而家咁走熟客，年尾會低過 ' + K + '%') : s2 === 'warn' ? (tp < 0 ? '今年到而家蝕緊錢' : '照而家咁蝕，年尾會變負數') : '';
   } else {
     var isA = g.type === 'A', N = isA ? 3 : 2, end = isA ? 1e9 : monthOf(39 * 7), run = 0, hit = function (r) { return isA ? r.profit >= 0 && r.ownerH <= 66 : r.profit > 0; };
     var done = false; rows.forEach(function (r) { if (r.m > end) return; run = hit(r) ? run + 1 : 0; if (run >= N) done = true; });
@@ -186,7 +187,7 @@ function goalProg(s) {
     }
     if (st === 'warn' || st === 'bad') it.forEach(function (x) { if (x.st === 'go') x.st = st; });
   }
-  return { st: st, why: why, it: it, left: left, text: g.text };
+  return { st: st, why: why, it: it, left: left, text: typeof goalText === 'function' ? goalText(g, s.dig) : g.text };
 }
 var GOAL_ST = { go: '進行中', ok: '達標緊', warn: '就快唔達標', bad: '已經做唔到' };
 /* 左上目標欄一行 */
@@ -310,11 +311,10 @@ PANEL_REL['advise:goal'] = [['fin:month', '每月經營'], ['biz:regs', '熟客'
     '已扣平台抽佣、包裝、雜費同 AI 月費，所以會少過左上角嘅老闆利潤。': 'After platform fees, packaging, sundries and AI fees, so it is lower than the owner profit shown at top left.', '變化': 'What changed', '今個星期': 'This week', '比上星期': 'vs last week', '營業額': 'Sales', '客人': 'Customers', '走客': 'Walked out', '熟客增減': 'Regulars gained or lost', '體驗分': 'Experience', '老闆工時': 'Owner hours', '冇變': 'No change', '第一個星期，未有得比較；未計一次過支出': 'First week, nothing to compare with yet. One-off costs not included.',
     '下星期最值得做': 'Most worth doing next week', '照而家咁做就得': 'Carry on as you are', '試過嘅方案都賺唔返成本，暫時唔使使錢。': 'None of the options tried would earn back its cost, so there is no need to spend now.', '繼續下個星期': 'On to next week', '每個星期完結自動暫停同打開呢頁': 'Pause and open this page at the end of each week',
     '進行中': 'In progress', '達標緊': 'On track', '就快唔達標': 'At risk', '已經做唔到': 'Out of reach', '熟客留存': 'Regulars kept', '全年盈虧': 'Profit this year', '老闆每週返工': 'Owner hours / week', '每月盈虧': 'Monthly profit', '連續達標': 'Months in a row', '祥哥': 'Master Cheung', '仲喺度': 'Still here', '走咗': 'Left', '唔可以炒': 'Must not be fired',
-    '要 85% 以上': 'needs 85% or more', '唔可以蝕': 'must not lose money', '要賺錢': 'must make money', '要 66 個鐘以下': 'needs 66 h or less', '做滿 4 週先估到年尾': 'Year-end forecast after 4 full weeks', '數字計埋今個星期嘅預計。': 'Figures include this week\'s forecast.',
-    '熟客留存已經低過 85%': 'Regulars kept is already below 85%', '照而家咁走熟客，年尾會低過 85%': 'At this rate, regulars kept will end the year below 85%', '今年到而家蝕緊錢': 'Losing money so far this year', '照而家咁蝕，年尾會變負數': 'At this rate, the year will end in a loss', '祥哥已經唔喺度，呢個目標做唔到': 'Master Cheung has left, so this goal is out of reach',
+    '唔可以蝕': 'must not lose money', '要賺錢': 'must make money', '要 66 個鐘以下': 'needs 66 h or less', '做滿 4 週先估到年尾': 'Year-end forecast after 4 full weeks', '數字計埋今個星期嘅預計。': 'Figures include this week\'s forecast.',
+    '今年到而家蝕緊錢': 'Losing money so far this year', '照而家咁蝕，年尾會變負數': 'At this rate, the year will end in a loss', '祥哥已經唔喺度，呢個目標做唔到': 'Master Cheung has left, so this goal is out of reach',
     '呢個開局係示範，冇限期目標。': 'This is a demo start with no timed goal.', '目標已經結算': 'Goal already settled', '你而家參觀緊隔籬；返自己間舖先睇到。': 'You are visiting next door. Go back to your shop to see this.',
     '12 個月內，老闆每週返工減到 66 個鐘以下（每日少做大約 3 個鐘），而且連續 3 個月唔蝕錢': 'Within 12 months, cut the owner to 66 h a week or less (about 3 h less a day) without losing money, 3 months in a row',
-    '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢': 'Keep 85% or more of your regulars for a year with a two-dish rice shop next door, without losing money over the year',
     '9 個月內連續兩個月轉虧為盈，唔可以炒祥哥': 'Within 9 months, turn a profit two months in a row without firing Master Cheung',
     '9 個月內連續兩個月轉虧為盈，唔可以炒': 'Within 9 months, turn a profit two months in a row without firing ', '待處理': 'To do', '菜牌': 'Menu', '空間': 'Space' };
   for (var k in D) if (!EN_DICT[k]) EN_DICT[k] = D[k];
@@ -331,6 +331,8 @@ PANEL_REL['advise:goal'] = [['fin:month', '每月經營'], ['biz:regs', '熟客'
     [/^未保本：營業額仲差 (\$[\d,]+)，老闆要貼 (\$[\d,]+)$/, 'Not breaking even: sales are $1 short and the owner has to put in $2'],
     [/^今個星期少咗 (\d+) 個熟客（.+）$/, '$1 regulars lost this week'], [/^食材成本率 (\d+)%，比一般（約 32%）高$/, 'Food cost is $1% of sales, above the usual 32% or so'], [/^衛生分得 (\d+)，巡查扣分會停牌$/, 'Hygiene score is only $1. A failed inspection can close the shop'],
     [/^(.+?)( 等 \d+ 人)?好大機會辭工（(.+)）$/, function (_, n, m, y) { var Y = { '士氣好低': 'very low morale', '士氣低': 'low morale', '同人唔夾': 'does not get on with a colleague', '好朋友走咗': 'a close friend left', '本身想轉行': 'wants to change trade', '擔心 AI 搶工': 'worried AI will take the job' }; return n.replace('、', ', ') + (m ? ' and others (' + m.replace(/\D/g, '') + ' in all)' : '') + ' may well quit: ' + y.split('、').map(function (w) { return Y[w] || w.replace(/^一星期做 (\d+) 個鐘$/, 'works $1 h a week'); }).join(', '); }],
+    [/^要 (\d+)% 以上$/, 'needs $1% or more'], [/^熟客留存已經低過 (\d+)%$/, 'Regulars kept is already below $1%'], [/^照而家咁走熟客，年尾會低過 (\d+)%$/, 'At this rate, regulars kept will end the year below $1%'],
+    [/^一年內熟客留存 (\d+)% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢$/, 'Keep $1% or more of your regulars for a year with a two-dish rice shop next door, without losing money over the year'],
     [/^另外仲有 (\d+) 個問題$/, '$1 more to look at'],
     [/^AI 部署：(.+) L(\d)$/, function (_, a, n) { return 'Deploy AI: ' + (AN[a] || trZH(a)) + ' L' + n; }], [/^加一個(.+)$/, function (_, a) { return 'Add a ' + (KN[a] || trZH(a)); }], [/^裝(.+)$/, function (_, a) { return 'Install ' + (QN[a] || trZH(a)); }],
     [/^請(廚師|水吧|樓面|洗碗)替更：星期([一二三四五六日])(?:、([一二三四五六日]))?(.*)$/, function (_, r, a, b, sh) { return 'Get a ' + low(r) + ' temp: ' + DN[a] + (b ? ' and ' + DN[b] : '') + (sh ? ', ' + low(sh) : ''); }],
