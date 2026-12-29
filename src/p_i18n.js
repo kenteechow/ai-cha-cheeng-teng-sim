@@ -21,6 +21,7 @@ var EN_DICT = {
   'AI 重構茶餐廳': 'AI Rebuilds a Cha Chaan Teng', '一人冰室': 'One-person café', '街坊茶記': 'Neighbourhood cha chaan teng', '老字號': 'Old-name café', '全 AI 示範': 'Full-AI demo',
   '早餐': 'Breakfast', '午市': 'Lunch', '下午茶': 'Tea', '晚市': 'Dinner', '老闆': 'Owner', '廚師': 'Cook', '水吧': 'Drinks bar', '樓面': 'Floor', '收銀': 'Cashier', '部長': 'Captain', '洗碗': 'Dishwasher', '兼職': 'Part-time',
   '未用': 'Not used', '生效': 'Live', '磨合期': 'Ramp-up', '人工審核': 'Human review', '下一步': 'Next', '上一步': 'Back', '結束示範': 'End demo', '自動播': 'Autoplay', '返自己間舖': 'Back to my shop',
+  '開局有冇數位化（L1）': 'Is the shop digitised at the start (L1)?', '未數位化': 'Not digitised', '已經數位化': 'Already digitised', '數位化：': 'Digitised: ',
   '月結': 'Month end', '睇帳目': 'View accounts', '知道': 'OK', '取消': 'Cancel', '算啦': 'Never mind', '確定辭退': 'Confirm dismissal', '加人工 $1,000': 'Raise $1,000', '改更': 'Change shift', '辭退': 'Dismiss',
   '星期一': 'Mon', '星期二': 'Tue', '星期三': 'Wed', '星期四': 'Thu', '星期五': 'Fri', '星期六': 'Sat', '星期日': 'Sun', '休息日': 'Day off', '八號風球': 'Typhoon signal 8',
   '想嚟': 'Wanted', '坐低': 'Seated', '走咗': 'Left', '繁忙度': 'Load', '最塞：': 'Bottleneck: ', '廚房': 'Kitchen', '座位': 'Seats', '幫我計': 'Calculate', '部署': 'Deploy', '短期最抵（12 週）': 'Best short term (12 wks)', '長遠最抵（26 週）': 'Best long term (26 wks)'

@@ -589,3 +589,4 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .hwi { display: block; margin-top: 2px; } .hwi i { display: block; font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
 @media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
 .mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
+.digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }

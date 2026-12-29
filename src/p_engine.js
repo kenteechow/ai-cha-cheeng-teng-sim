@@ -54,7 +54,8 @@ function wk(m) { return m * 12 / 52; }
 function cloneJ(o) { return JSON.parse(JSON.stringify(o)); }
 
 /* ── 開新店 ── */
-function newShop(opId, seed) {
+/* dig＝開局已經數位化（START_L1 去到 L1）；自己有 aiStart 嘅開局（示範、自訂）唔受影響 */
+function newShop(opId, seed, dig) {
   var o = OPENING[opId], base = o.base ? OPENING[o.base] : o;
   var s = {
     v: 1, op: opId, seed: seed || 1, week: 0, day: 0,
@@ -81,7 +82,9 @@ function newShop(opId, seed) {
     if (a && b) s.rel.push({ a: a.id, b: b.id, t: x[2], why: x[3] || '', days: 0 });
   });
   if (o.aiStart) {
-    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99 }; }
+    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99, tw: 0 }; } /* tw：開局當啱啱調校過，唔好一開波就跌 40%（aiDrift） */
+  } else if (dig) {
+    s.dig = 1; START_L1.forEach(function (id) { s.ai[id] = { lv: 1, prev: 1, since: -99, tw: 0 }; });
   }
   ensureSpace(s);
   return s;

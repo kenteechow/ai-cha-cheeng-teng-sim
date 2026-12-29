@@ -332,7 +332,7 @@ function newChallenge(r) { var ci = G.s.week % CHAL.length, c = CHAL[ci], t = c.
 function milestones(r) {
   var s = G.s, A = G.ach || (G.ach = {});
   function m(id, ok, txt) { if (!A[id] && ok) { A[id] = s.week; logMsg('里程碑', txt, 'week', true); sfx('cash'); } }
-  m('ai1', DEPTS.some(function (d) { return lvOf(s, d.id) >= 1; }), '第一個 AI 崗位上線');
+  m('ai1', DEPTS.some(function (d) { return lvOf(s, d.id) >= 1 && s.ai[d.id].since > -99; }), '第一個 AI 崗位上線');
   m('m1', monthRows(s).some(function (x) { return x.weeks >= 4 && x.profit > 0; }), '第一個賺錢嘅月');
   m('w12', s.week >= 12, '捱過頭三個月');
   m('beat', s.hist.length > 8 && cashNow('me') > cashNow('ctl') + 50000, '現金多過隔籬 $5 萬');

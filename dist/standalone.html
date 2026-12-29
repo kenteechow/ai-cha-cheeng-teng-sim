@@ -625,9 +625,10 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .hwi { display: block; margin-top: 2px; } .hwi i { display: block; font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
 @media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
 .mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
+.digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></head><body class="game"><div id="view"></div><div id="hud" hidden></div><div id="panel" class="glass" hidden></div><div id="toasts"></div><div id="title" hidden></div><div id="sbWrap" hidden><div class="sbback"><button class="pill" data-act="sbBack">返主選單</button></div><div class="sb" id="sb"></div></div><div id="pops"></div><div id="bubble" hidden></div><div id="fail" hidden></div><div id="modalWrap" hidden></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.20.0';
+var VERSION = 'v0.22.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -997,6 +998,9 @@ OPENINGS.push({
   keepStaff: ['劉生', '強哥', 'Ben', '華姐', '阿珍', '阿美', '阿基', '黃姐', '阿 Ken'],
   goal: { text: '冇限期，示範用', weeks: 0, type: 'D' }
 });
+/* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
+   冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
+var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });
 
 /* ==== p_segs ==== */
@@ -1678,7 +1682,8 @@ function wk(m) { return m * 12 / 52; }
 function cloneJ(o) { return JSON.parse(JSON.stringify(o)); }
 
 /* ── 開新店 ── */
-function newShop(opId, seed) {
+/* dig＝開局已經數位化（START_L1 去到 L1）；自己有 aiStart 嘅開局（示範、自訂）唔受影響 */
+function newShop(opId, seed, dig) {
   var o = OPENING[opId], base = o.base ? OPENING[o.base] : o;
   var s = {
     v: 1, op: opId, seed: seed || 1, week: 0, day: 0,
@@ -1705,7 +1710,9 @@ function newShop(opId, seed) {
     if (a && b) s.rel.push({ a: a.id, b: b.id, t: x[2], why: x[3] || '', days: 0 });
   });
   if (o.aiStart) {
-    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99 }; }
+    for (var id in o.aiStart) { s.ai[id] = { lv: o.aiStart[id], prev: o.aiStart[id], since: -99, tw: 0 }; } /* tw：開局當啱啱調校過，唔好一開波就跌 40%（aiDrift） */
+  } else if (dig) {
+    s.dig = 1; START_L1.forEach(function (id) { s.ai[id] = { lv: 1, prev: 1, since: -99, tw: 0 }; });
   }
   ensureSpace(s);
   return s;
@@ -4253,7 +4260,7 @@ var SAVE_KEY = 'cct-save-v2';
 function newGame(op, opts) {
   opts = opts || {};
   var seed = opts.seed || (Date.now() % 100000) + 7;
-  var s = newShop(op, seed); s.cf = true; s.rainOn = true; /* v0.17 遊戲會落雨 */
+  var s = newShop(op, seed, opts.dig); s.cf = true; s.rainOn = true; /* v0.17 遊戲會落雨 */
   G = {
     v: 2, s: s, ctl: newControl(s), wk: null, cwk: null, d: 0, t: 0, speed: 1, paused: false,
     title: !!opts.title, view: 'me', log: [], unread: 0, evQ: [], modal: null, done: [], goalShown: false,
@@ -4261,6 +4268,7 @@ function newGame(op, opts) {
   };
   G.ctl.rainOn = true; G.ctl.wSeed = s.seed; /* 隔籬同一條街，同一個天氣 */
   logMsg('開舖', OPENING[op].shopName + ' 開始營業：' + OPENING[op].place, 'sys');
+  if (s.dig) logMsg('開舖', '間舖已經數位化：' + digNames() + '（每月月費 ' + $m(digFee()) + '）', 'sys');
   beginWeek();
   return G;
 }
@@ -4689,7 +4697,7 @@ document.addEventListener('change', function (e) {
 });
 
 /* ── 主選單：左邊面板、右邊見到舖頭（背景係一局真係運行緊嘅遊戲） ── */
-var TITLE = { sel: null };
+var TITLE = { sel: null, dig: 0 };
 function renderTitle() {
   var sv = loadSave(), t = el('title');
   t.hidden = false;
@@ -4702,12 +4710,21 @@ function renderTitle() {
       var b = x.base ? OPENING[x.base] : x, n = x.keepStaff ? x.keepStaff.length - 1 : b.staff.length - 1;
       return '<button class="op' + (TITLE.sel === x.id ? ' on' : '') + '" data-act="pickOp" data-v="' + x.id + '"><i style="background:' + x.color + '"></i><span class="on1"><b>' + h(x.name) + '</b><em>' + h(x.place) + '</em></span><span class="on2">難度 ' + x.diff + '<br>' + (n + 1) + ' 人 · ' + $m(b.cash) + '</span></button>';
     }).join('') + '</div>' +
-    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(o.goal.text) + '</p><button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
+    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(o.goal.text) + '</p>' + (o.aiStart ? '' : digHTML()) + '<button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
     '<div class="tp-bot"><button class="btn" data-act="demo">示範模式</button><button class="btn" data-act="sandbox">沙盒模擬器</button></div>' +
     '<p class="fine">數字係示範估算或者有來源（見「沙盒模擬器 › 數據來源同假設」）。非牟利，用嚟拍片。</p></div>';
 }
 ACT.pickOp = function (b) { TITLE.sel = b.dataset.v; renderTitle(); sfx('click'); };
-ACT.startOp = function (b) { startGame(b.dataset.v); };
+ACT.startOp = function (b) { startGame(b.dataset.v, { dig: OPENING[b.dataset.v].aiStart ? 0 : TITLE.dig }); };
+/* v0.22 開局揀有冇數位化（L1） */
+function digFee() { return START_L1.reduce(function (a, id) { return a + DEPT[id].levels[0].fee; }, 0); }
+function digNames() { return START_L1.map(function (id) { return DEPT[id].levels[0].title; }).join('、'); }
+function digHTML() {
+  var on = TITLE.dig ? 1 : 0;
+  return '<div class="digsel"><b>開局有冇數位化（L1）</b><div class="chips" role="group" aria-label="開局有冇數位化">' + ['未數位化', '已經數位化'].map(function (n, i) { return '<button class="chip' + (on === i ? ' on' : '') + '" aria-pressed="' + (on === i) + '" data-act="pickDig" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><p class="fine">' +
+    (on ? '較易。已經有：' + digNames() + '。唔使再俾建置費，每月月費 ' + $m(digFee()) + '。邊幾樣算已經有係示範估算。' : '原本難度。好似好多大排檔咁，全部靠紙筆同把口；想要 L1 就入去之後逐個買。') + '</p></div>';
+}
+ACT.pickDig = function (b) { var q = document.querySelector('#title .tp'), y = q ? q.scrollTop : 0; TITLE.dig = +b.dataset.v; renderTitle(); q = document.querySelector('#title .tp'); if (q) q.scrollTop = y; sfx('click'); }; /* 重畫唔好跳返上頂 */
 ACT.continue = function () { var sv = loadSave(); if (sv) resumeGame(sv.G); };
 ACT.sandbox = function () { el('title').hidden = true; el('sbWrap').hidden = false; el('sb').innerHTML = ''; sbRender(); };
 ACT.sbBack = function () { el('sbWrap').hidden = true; renderTitle(); };
@@ -5642,7 +5659,7 @@ function newChallenge(r) { var ci = G.s.week % CHAL.length, c = CHAL[ci], t = c.
 function milestones(r) {
   var s = G.s, A = G.ach || (G.ach = {});
   function m(id, ok, txt) { if (!A[id] && ok) { A[id] = s.week; logMsg('里程碑', txt, 'week', true); sfx('cash'); } }
-  m('ai1', DEPTS.some(function (d) { return lvOf(s, d.id) >= 1; }), '第一個 AI 崗位上線');
+  m('ai1', DEPTS.some(function (d) { return lvOf(s, d.id) >= 1 && s.ai[d.id].since > -99; }), '第一個 AI 崗位上線');
   m('m1', monthRows(s).some(function (x) { return x.weeks >= 4 && x.profit > 0; }), '第一個賺錢嘅月');
   m('w12', s.week >= 12, '捱過頭三個月');
   m('beat', s.hist.length > 8 && cashNow('me') > cashNow('ctl') + 50000, '現金多過隔籬 $5 萬');
@@ -6529,6 +6546,7 @@ var EN_DICT = {
   'AI 重構茶餐廳': 'AI Rebuilds a Cha Chaan Teng', '一人冰室': 'One-person café', '街坊茶記': 'Neighbourhood cha chaan teng', '老字號': 'Old-name café', '全 AI 示範': 'Full-AI demo',
   '早餐': 'Breakfast', '午市': 'Lunch', '下午茶': 'Tea', '晚市': 'Dinner', '老闆': 'Owner', '廚師': 'Cook', '水吧': 'Drinks bar', '樓面': 'Floor', '收銀': 'Cashier', '部長': 'Captain', '洗碗': 'Dishwasher', '兼職': 'Part-time',
   '未用': 'Not used', '生效': 'Live', '磨合期': 'Ramp-up', '人工審核': 'Human review', '下一步': 'Next', '上一步': 'Back', '結束示範': 'End demo', '自動播': 'Autoplay', '返自己間舖': 'Back to my shop',
+  '開局有冇數位化（L1）': 'Is the shop digitised at the start (L1)?', '未數位化': 'Not digitised', '已經數位化': 'Already digitised', '數位化：': 'Digitised: ',
   '月結': 'Month end', '睇帳目': 'View accounts', '知道': 'OK', '取消': 'Cancel', '算啦': 'Never mind', '確定辭退': 'Confirm dismissal', '加人工 $1,000': 'Raise $1,000', '改更': 'Change shift', '辭退': 'Dismiss',
   '星期一': 'Mon', '星期二': 'Tue', '星期三': 'Wed', '星期四': 'Thu', '星期五': 'Fri', '星期六': 'Sat', '星期日': 'Sun', '休息日': 'Day off', '八號風球': 'Typhoon signal 8',
   '想嚟': 'Wanted', '坐低': 'Seated', '走咗': 'Left', '繁忙度': 'Load', '最塞：': 'Bottleneck: ', '廚房': 'Kitchen', '座位': 'Seats', '幫我計': 'Calculate', '部署': 'Deploy', '短期最抵（12 週）': 'Best short term (12 wks)', '長遠最抵（26 週）': 'Best long term (26 wks)'
@@ -6683,11 +6701,11 @@ function startLoop() {
   };
   LOOP.id = requestAnimationFrame(frame);
 }
-function startGame(op) {
+function startGame(op, opts) {
   var slot = TITLE.slot || (typeof pickSlot === 'function' ? pickSlot() : 1);
   clearSave(slot);
   el('title').hidden = true; el('sbWrap').hidden = true;
-  newGame(op); G.slot = slot;
+  newGame(op, opts); G.slot = slot;
   G.speed = 1;
   enterGame();
   showStory(op);
@@ -6710,7 +6728,7 @@ function enterGame() {
 }
 function showStory(op) {
   var o = OPENING[op];
-  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', o.diff) + '</div><p><b>目標：</b>' + h(o.goal.text) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
+  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', G.s.dig ? o.diff + '（較易）' : o.diff) + '</div>' + (o.aiStart ? '' : '<p><b>數位化：</b>' + (G.s.dig ? '已經有 ' + START_L1.length + ' 個崗位用緊 L1（' + digNames() + '），每月月費 ' + $m(digFee()) + '。' : '未有，全部靠紙筆同把口。想要 L1 就去「AI 部署」逐個買。') + '</p>') + '<p><b>目標：</b>' + h(o.goal.text) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
 }
 function toTitle() {
   PANEL.id = null; el('panel').hidden = true; el('hud').hidden = true; el('modalWrap').hidden = true; MQ.length = 0;
