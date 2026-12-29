@@ -626,9 +626,17 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 @media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
 .mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
 .digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
+/* v0.23 顧問 */
+.gprog { display: flex; gap: 8px; align-items: baseline; width: 100%; margin: 4px 0 2px; padding: 3px 8px; border: 0; border-left: 4px solid var(--series-1); border-radius: 6px; background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.gprog b { white-space: nowrap; } .gprog.g-ok { border-left-color: var(--cash-in); } .gprog.g-warn { border-left-color: #f5b301; background: #f5b301; color: #221a00; } .gprog.g-bad { border-left-color: var(--cash-out); }
+.gcard { border-left: 4px solid var(--series-1); } .gcard.g-ok { border-left-color: var(--cash-in); } .gcard.g-warn { border-left-color: #f5b301; } .gcard.g-bad { border-left-color: var(--cash-out); }
+.gcard.g-warn .tag2, .gcard.g-warn .gwhy { background: #f5b301; color: #221a00; } .gwhy { padding: 5px 9px; border-radius: 7px; font-weight: 700; } .gnow { font-size: 20px; }
+.sumbig { font-size: 26px; font-weight: 800; margin: 2px 0; } .st .v .rcp, .st .v .neg { font: inherit; } .btn.big { width: 100%; }
+@media (max-width: 1240px) and (min-width: 861px) { .hud-br { bottom: 72px; } .dock { left: auto; right: 12px; transform: none; } }
+@media (max-width: 1560px) and (min-width: 861px) { html[lang=en] .hud-br { bottom: 72px; } html[lang=en] .dock { left: auto; right: 12px; transform: none; } } /* 英文掣長啲 */
 </style></head><body class=""><div class="sb" id="sb"></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.22.0';
+var VERSION = 'v0.23.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 

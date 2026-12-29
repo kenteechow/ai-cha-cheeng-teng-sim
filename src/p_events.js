@@ -314,7 +314,7 @@ function onWeekEnd(r) {
     if (ok) { G.s.staff.forEach(function (p) { p.morale = Math.min(100, p.morale + 3); }); G.xp = (G.xp || 0) + 1; }
   }
   regsWeek(G.s, r); /* 有名有姓嘅熟客 */
-  G.advice = { week: r.week, list: weeklyAdvice(G.s, r).map(function (x) { return { k: x.k, text: x.text, hint: x.hint, go: x.go, btn: x.btn }; }) }; /* 每週顧問 */
+  G.advice = { week: r.week, list: weeklyAdvice(G.s, r).map(function (x) { return { k: x.k, slot: x.slot, area: x.area, n: x.n, text: x.text, hint: x.hint, go: x.go, btn: x.btn }; }) }; /* 每週顧問 */
   if (G.advice.list[0]) logMsg('顧問', G.advice.list[0].text + '。' + G.advice.list[0].hint, 'week');
   var wb = weekBase(r, true); /* 每週保本結算 */
   if (wb) logMsg('保本', wb.profit >= 0 ? '本週過咗，營業額 $' + Math.round(wb.rev).toLocaleString() + '，扣舖租、水電、人工、食材之後，老闆利潤 $' + Math.round(wb.profit).toLocaleString() : '本週未過，營業額 $' + Math.round(wb.rev).toLocaleString() + '，仲差 $' + Math.round(wb.need - wb.rev).toLocaleString() + '，老闆要貼 $' + Math.round(-wb.profit).toLocaleString(), 'week', wb.profit >= 0);

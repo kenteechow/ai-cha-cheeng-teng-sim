@@ -23,12 +23,13 @@
 | `p_game.js` | 主循環邏輯：週 → 日 → 分鐘、收工、存檔、時間鎖 |
 | `p_ui.js` | HUD、dock、面板框架、彈窗、設定、主選單 |
 | `p_panels.js` | 生意、員工、財務、日誌、報告 |
-| `p_ai.js` | AI 部署面板、顧問、AI 嘅一日、AI 帳單 |
+| `p_ai.js` | AI 部署面板、AI 試算（舊名顧問）、AI 嘅一日、AI 帳單 |
 | `p_events.js` | 事件、經營策略自動、限期任務、月結、目標、挑戰、里程碑、年結 |
 | `p_plan.js` | 經營策略面板、員工動作、排班、貸款、收工彈數字 |
 | `p_space.js` | 「空間」面板：座位同擺位（用 `p_plan.js` 嘅 `seatHTML`）、廚房（平面圖、設備數量、廚房牆）、設備升級 |
 | `p_advice.js` | 每週顧問 `weeklyAdvice`、辭職風險 `quitRisk`、目標欄顧問行 `adviceHTML` |
 | `p_hirerec.js` | 員工 › 建議聘請：`recStart`（分批試算）、`recEval`、`recWhy`、`recHTML`、英文字 |
+| `p_advisor.js` | 「顧問」面板：方案 `apOptions`、分批試算 `apStart`（結果喺 `AP`，唔入存檔）、每週總結 `sumTry`（包住 `onDayClose`，存 `G.sum`）、目標進度 `goalProg`、英文字 |
 | `p_regs.js` | 熟客名單 `REG_POOL`、`regsWeek`、`regsHTML` |
 | `p_demo.js` | 示範模式（13 步：保本 → 顧問 → 回本比較 → AI → 熟客 → 員工） |
 | `p_i18n.js` | 三語 |

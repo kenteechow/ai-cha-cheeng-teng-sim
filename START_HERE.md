@@ -2,7 +2,7 @@
 
 hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐廳邊啲工作、要幾錢、要幾耐、邊度一定要人把關、AI 接手之後啲人點。
 
-**而家版本：v0.22.0（2026-12-29）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
+**而家版本：v0.23.0（2026-12-29）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
 
 ## 接手次序
 1. `AI_HANDOFF.md`：規則同陷阱（一定要睇）。
@@ -17,7 +17,7 @@ hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐�
 pip install playwright && playwright install chromium   # 瀏覽器測試用
 python3 build.py                                         # 合併 src/ → dist/
 node tests/engine_test.js && node tests/balance_test.js
-python3 tests/v22_test.py                                # 每版各有一個，見 docs/BALANCE_AND_TESTING.md
+python3 tests/v23_test.py                                # 每版各有一個，見 docs/BALANCE_AND_TESTING.md
 ```
 - 瀏覽器測試一次只跑一個；唔好喺用戶部機跑 `tests/run_all.py`（會同時開幾個瀏覽器，用戶要求唔好）。
 - 遊戲：`dist/standalone.html`；沙盒：`dist/sandbox_standalone.html`。直接用瀏覽器開，要上網載 three.js r128（cdnjs）。測試用本機 `vendor/three.min.js`，唔使上網。
@@ -39,6 +39,7 @@ python3 tests/v22_test.py                                # 每版各有一個，
 | 目標 | `checkGoal(s)` |
 | 回本比較 | `PAYBACK`、`paybackRun`（`p_sim.js`）；畫面 `payHTML`（`p_panels.js`）、沙盒 `tabPay` |
 | 每週顧問、辭職風險 | `weeklyAdvice`、`quitRisk`、`adviceHTML`（`p_advice.js`） |
+| 「顧問」面板：方案、每週總結、目標進度 | `apOptions`、`apEval`、`apPick`；`sumMake`、`sumTry`；`goalProg`、`goalLine`（`p_advisor.js`） |
 | 熟客名單 | `regsWeek`、`regsHTML`（`p_regs.js`） |
 | 返回、相關、待處理、名連結、搵功能 | `openPanel`、`panelBack`、`PANEL_REL`（`p_ui.js`）；`todoItems`、`linkNames`、`openFind`、`openKeys`（`p_ux.js`） |
 | 存檔位、新手任務 | `slotKey`、`loadSlot`、`saveGame`（`p_game.js`）；`slotsHTML`、`TUT`、`tutTick`（`p_save.js`） |

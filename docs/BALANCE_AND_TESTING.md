@@ -29,6 +29,9 @@ python3 tests/run_all.py            # 全套同時跑（JOBS=3），寫 tests/lo
 - `balance_test` 冇裝設備，結果同 v0.17 一樣，所有開局有得救。
 - 瀏覽器測試逐個跑，唔好並行；`v18_test.py` 約 40 秒。
 - 2026-12-29 全套逐個跑過一次：`engine_test`、`balance_test`、`game_smoke`、`sandbox_smoke` 同 v03–v18 各版測試全部過（冇用 `run_all.py`）。`v14_test` 有一項過時檢查（v0.16 起同頁多咗「AI 模型」一組掣）已經改好。
+## v0.23 顧問
+- `v23_test.py` 可以分開跑：`plan`、`week`、`goal`、`lang`、`size`。`plan` 會逐款方案核對「照做之後嘅狀態＝試算嗰個狀態」。
+- 引擎冇改，`balance_test` 同 v0.22 一樣。
 ## v0.19 建議聘請
 - `v19_test.py` 可以分開跑：`open`、`hire`、`lang`、`size`（例如 `python3 tests/v19_test.py lang`）；唔寫就全部跑。
 - `v12_test` 嘅「B 開局加人應該唔回本」用當刻時間做種子，偶然會失敗（舊碼都係咁），重跑就得。

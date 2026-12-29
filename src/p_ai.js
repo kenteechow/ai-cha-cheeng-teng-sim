@@ -38,7 +38,7 @@ var CUST_FX = {
 function lvPips(l) { return '<span class="pips">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= l ? 'on' : '') + '"></i>'; }).join('') + '</span>'; }
 function pendOf(s, id) { return s.pending.filter(function (p) { return p.id === id; })[0]; }
 defPanel('ai', {
-  title: 'AI 部署', wide: true, subs: [['over', '總覽'], ['time', '節省時間'], ['earn', '增加收入'], ['cut', '慳成本'], ['adv', '顧問'], ['day', 'AI 嘅一日'], ['bill', 'AI 帳單']],
+  title: 'AI 部署', wide: true, subs: [['over', '總覽'], ['time', '節省時間'], ['earn', '增加收入'], ['cut', '慳成本'], ['adv', 'AI 試算'], ['day', 'AI 嘅一日'], ['bill', 'AI 帳單']],
   badge: function () { var n = G.s.pending.length; return n ? n + ' 個部署中' : ''; },
   render: function (sub) {
     var s = G.s;
@@ -200,7 +200,7 @@ function staffReactAI(id, to, from) {
 var ADV = { week: -1, rows: null };
 function advHTML() {
   var s = G.s;
-  if (ADV.week !== s.week || !ADV.rows) return '<div class="card"><b>AI 顧問</b><p class="fine">用你而家間舖嘅狀態，每個崗位每一級試行 12 週同 26 週（其他唔變），比較多賺定多蝕。要計大約一兩秒。</p><button class="btn pri" data-act="advRun">幫我計</button></div>';
+  if (ADV.week !== s.week || !ADV.rows) return '<div class="card"><b>AI 試算</b><p class="fine">用你而家間舖嘅狀態，每個崗位每一級試行 12 週同 26 週（其他唔變），比較多賺定多蝕。要計大約一兩秒。</p><button class="btn pri" data-act="advRun">幫我計</button></div>';
   var best12 = null, best26 = null;
   ADV.rows.forEach(function (r) { if (!best12 || r.d12 > best12.d12) best12 = r; if (!best26 || r.d26 > best26.d26) best26 = r; });
   var top = '<div class="stats2"><div class="card hi"><b>短期最抵（12 週）</b><p>' + DEPT[best12.id].name + ' L' + best12.lv + '：<span class="' + (best12.d12 > 0 ? 'gainT' : best12.d12 < 0 ? 'neg' : '') + '">' + $m(best12.d12, true) + '</span></p><button class="btn sm pri" data-act="aiDeploy" data-v="' + best12.id + ':' + best12.lv + '">部署</button></div><div class="card hi"><b>長遠最抵（26 週）</b><p>' + DEPT[best26.id].name + ' L' + best26.lv + '：<span class="' + (best26.d26 > 0 ? 'gainT' : best26.d26 < 0 ? 'neg' : '') + '">' + $m(best26.d26, true) + '</span></p><button class="btn sm pri" data-act="aiDeploy" data-v="' + best26.id + ':' + best26.lv + '">部署</button></div></div>';
