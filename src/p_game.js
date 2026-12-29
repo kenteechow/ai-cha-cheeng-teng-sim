@@ -7,7 +7,7 @@ var SAVE_KEY = 'cct-save-v2';
 function newGame(op, opts) {
   opts = opts || {};
   var seed = opts.seed || (Date.now() % 100000) + 7;
-  var s = newShop(op, seed); s.cf = true; s.rainOn = true; /* v0.17 遊戲會落雨 */
+  var s = newShop(op, seed, opts.dig); s.cf = true; s.rainOn = true; /* v0.17 遊戲會落雨 */
   G = {
     v: 2, s: s, ctl: newControl(s), wk: null, cwk: null, d: 0, t: 0, speed: 1, paused: false,
     title: !!opts.title, view: 'me', log: [], unread: 0, evQ: [], modal: null, done: [], goalShown: false,
@@ -15,6 +15,7 @@ function newGame(op, opts) {
   };
   G.ctl.rainOn = true; G.ctl.wSeed = s.seed; /* 隔籬同一條街，同一個天氣 */
   logMsg('開舖', OPENING[op].shopName + ' 開始營業：' + OPENING[op].place, 'sys');
+  if (s.dig) logMsg('開舖', '間舖已經數位化：' + digNames() + '（每月月費 ' + $m(digFee()) + '）', 'sys');
   beginWeek();
   return G;
 }

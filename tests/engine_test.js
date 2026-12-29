@@ -77,5 +77,15 @@ ok(hs.staff.length === hn + 2 && !hr.days.some(function (d) { return d.on.indexO
 /* 14. v0.20：每級寫明硬件（或者點解唔使），硬件錢包喺建置費入面；L3 出錯同成本高過 L2 */
 DEPTS.forEach(function (d) { ok(d.levels.length === 3, d.id + ' 要三級'); d.levels.forEach(function (L, i) { ok(L.hw && (L.hw.length || L.hwNote), d.id + ' L' + (i + 1) + ' 冇寫硬件'); ok(hwCost(L) <= L.setup, d.id + ' L' + (i + 1) + ' 硬件貴過建置費'); }); ok(d.levels[2].fee > d.levels[1].fee, d.id + ' L3 月費應該高過 L2'); });
 for (var ek in FX.aiErr) ok(FX.aiErr[ek][3] > FX.aiErr[ek][2], ek + ' L3 出錯應該高過 L2');
-console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（14 組）');
+/* 15. v0.22 開局已經數位化：START_L1 去到 L1、唔使建置費、要俾月費；其他崗位未用；唔揀＝同以前一樣；對照店照舊冇 AI */
+['A', 'B', 'C'].forEach(function (op) {
+  var z = newShop(op, 3), d = newShop(op, 3, 1);
+  ok(!z.dig && aiCount(z) === 0, op + ' 唔揀就應該冇 L1'); ok(d.dig === 1 && aiCount(d) === START_L1.length, op + ' 已經數位化嘅崗位數唔啱');
+  START_L1.forEach(function (id) { ok(lvOf(d, id) === 1 && fxv(d, id, [0, 1, 2, 3]) === 1, op + ' ' + id + ' 應該即刻足額 L1'); });
+  ok(d.cash === z.cash, op + ' 唔應該扣建置費'); ok(aiFeeWeek(d) > 0 && aiFeeWeek(z) === 0, op + ' 月費唔啱');
+  d.aiMaint = 'none'; ok(START_L1.every(function (id) { return aiDrift(d, id) === 0; }), op + ' 一開波就當冇人維護');
+  ok(aiCount(newControl(d)) === 0, op + ' 對照店唔應該有 L1');
+});
+var dd = newShop('D', 3, 1); ok(!dd.dig && lvOf(dd, 'ord') === 3, '全 AI 示範唔應該受影響');
+console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（15 組）');
 process.exit(fails.length ? 1 : 0);

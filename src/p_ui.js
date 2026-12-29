@@ -258,7 +258,7 @@ document.addEventListener('change', function (e) {
 });
 
 /* ── 主選單：左邊面板、右邊見到舖頭（背景係一局真係運行緊嘅遊戲） ── */
-var TITLE = { sel: null };
+var TITLE = { sel: null, dig: 0 };
 function renderTitle() {
   var sv = loadSave(), t = el('title');
   t.hidden = false;
@@ -271,12 +271,21 @@ function renderTitle() {
       var b = x.base ? OPENING[x.base] : x, n = x.keepStaff ? x.keepStaff.length - 1 : b.staff.length - 1;
       return '<button class="op' + (TITLE.sel === x.id ? ' on' : '') + '" data-act="pickOp" data-v="' + x.id + '"><i style="background:' + x.color + '"></i><span class="on1"><b>' + h(x.name) + '</b><em>' + h(x.place) + '</em></span><span class="on2">難度 ' + x.diff + '<br>' + (n + 1) + ' 人 · ' + $m(b.cash) + '</span></button>';
     }).join('') + '</div>' +
-    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(o.goal.text) + '</p><button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
+    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(o.goal.text) + '</p>' + (o.aiStart ? '' : digHTML()) + '<button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
     '<div class="tp-bot"><button class="btn" data-act="demo">示範模式</button><button class="btn" data-act="sandbox">沙盒模擬器</button></div>' +
     '<p class="fine">數字係示範估算或者有來源（見「沙盒模擬器 › 數據來源同假設」）。非牟利，用嚟拍片。</p></div>';
 }
 ACT.pickOp = function (b) { TITLE.sel = b.dataset.v; renderTitle(); sfx('click'); };
-ACT.startOp = function (b) { startGame(b.dataset.v); };
+ACT.startOp = function (b) { startGame(b.dataset.v, { dig: OPENING[b.dataset.v].aiStart ? 0 : TITLE.dig }); };
+/* v0.22 開局揀有冇數位化（L1） */
+function digFee() { return START_L1.reduce(function (a, id) { return a + DEPT[id].levels[0].fee; }, 0); }
+function digNames() { return START_L1.map(function (id) { return DEPT[id].levels[0].title; }).join('、'); }
+function digHTML() {
+  var on = TITLE.dig ? 1 : 0;
+  return '<div class="digsel"><b>開局有冇數位化（L1）</b><div class="chips" role="group" aria-label="開局有冇數位化">' + ['未數位化', '已經數位化'].map(function (n, i) { return '<button class="chip' + (on === i ? ' on' : '') + '" aria-pressed="' + (on === i) + '" data-act="pickDig" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><p class="fine">' +
+    (on ? '較易。已經有：' + digNames() + '。唔使再俾建置費，每月月費 ' + $m(digFee()) + '。邊幾樣算已經有係示範估算。' : '原本難度。好似好多大排檔咁，全部靠紙筆同把口；想要 L1 就入去之後逐個買。') + '</p></div>';
+}
+ACT.pickDig = function (b) { var q = document.querySelector('#title .tp'), y = q ? q.scrollTop : 0; TITLE.dig = +b.dataset.v; renderTitle(); q = document.querySelector('#title .tp'); if (q) q.scrollTop = y; sfx('click'); }; /* 重畫唔好跳返上頂 */
 ACT.continue = function () { var sv = loadSave(); if (sv) resumeGame(sv.G); };
 ACT.sandbox = function () { el('title').hidden = true; el('sbWrap').hidden = false; el('sb').innerHTML = ''; sbRender(); };
 ACT.sbBack = function () { el('sbWrap').hidden = true; renderTitle(); };
