@@ -16,8 +16,8 @@ var SUPPLIER = { whole: { name: '批發商月結', mult: 1.0, ownerH: 0 }, marke
 
 /* ── 效果表（index＝級數 0–3） ── */
 var FX = {
-  ordMin: [1.0, 0.9, 0.9, 0.6], ordQrMin: 0.6, ordErr: [0.02, 0.015, 0.015, 0.013], ordQrErr: 0.006, ordVoiceErrRev: 0.005, ordReviewMin: 0.15,
-  kEff: [1, 1.04, 1.08, 1.12],
+  ordMin: [1.0, 0.9, 0.9, 0.6], ordQrMin: 0.6, ordErr: [0.02, 0.015, 0.015, 0.03], ordQrErr: 0.006, ordVoiceErrRev: 0.009 /* v0.20 語音：午市嘈，冇人覆錯得多過人手；有人覆都多過客自己掃碼 */, ordReviewMin: 0.15,
+  kEff: [1, 1.04, 1.06, 1.1] /* v0.20 只可以併未落鑊嘅同款單，慳到嘅少咗 */,
   adminMult: [1, 0.75, 0.45, 0.2],
   hygViol: [1, 0.9, 0.6, 0.45],
   msgMin: [40, 30, 15, 6], msgOwnMult: [1, 0.85, 0.3, 0.12],
@@ -28,14 +28,14 @@ var FX = {
   corpOrders: [0, 2, 4, 7],
   waste: [0.07, 0.064, 0.056, 0.049],
   buy: [1, 0.996, 0.987, 0.98],
-  power: [1, 0.975, 0.955, 0.935],
+  power: [1, 0.975, 0.96, 0.945] /* v0.20 爐火唔再自動控制，慳少咗 */,
   trainWeeks: [6, 5, 3.5, 2.5],
   rotaCover: [1, 1, 1.012, 1.02],
   /* 冇人工審核時 AI 出錯（每週機率、損失） */
-  aiErr: { svc: [0, 0, 0.04, 0.08], ord: [0, 0, 0.12, 0.25], stock: [0, 0, 0.06, 0.14], soc: [0, 0, 0.1, 0.12], msg: [0, 0, 0.08, 0.15], own: [0, 0, 0.08, 0.12], price: [0, 0, 0.05, 0.1], crm: [0, 0, 0.04, 0.08], corp: [0, 0, 0.05, 0.1] },
-  aiErrCost: { svc: 800, ord: 600, stock: 2500, soc: 1800, msg: 800, own: 700, price: 1500, crm: 600, corp: 2000 },
-  aiErrExp: { svc: 1, ord: 2.5, stock: 0.5, soc: 1.5, msg: 1.5, own: 1.5, price: 1, crm: 1, corp: 1 },
-  reviewH: { svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
+  aiErr: { kds: [0, 0, 0.08, 0.3], svc: [0, 0, 0.04, 0.08], ord: [0, 0, 0.12, 0.25], stock: [0, 0, 0.06, 0.14], soc: [0, 0, 0.1, 0.12], msg: [0, 0, 0.08, 0.15], own: [0, 0, 0.08, 0.12], price: [0, 0, 0.05, 0.1], crm: [0, 0, 0.04, 0.08], corp: [0, 0, 0.05, 0.1] },
+  aiErrCost: { kds: 500, svc: 800, ord: 600, stock: 2500, soc: 1800, msg: 800, own: 700, price: 1500, crm: 600, corp: 2000 },
+  aiErrExp: { kds: 1.5, svc: 1, ord: 2.5, stock: 0.5, soc: 1.5, msg: 1.5, own: 1.5, price: 1, crm: 1, corp: 1 },
+  reviewH: { kds: 0.5, svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
 };
 
 /* v0.17 落雨：邊日落、幾點落到幾點，由種子同日子決定（純函數，唔用引擎 rng，次序唔會變）。
@@ -229,11 +229,23 @@ function allocate(workers, need) {
 }
 function softServe(u, pat) { var x = u / pat; return 1 / Math.pow(1 + Math.pow(x, 6), 1 / 6); }
 
+/* 玩家請咗嘅人：下星期一開工（v0.19；以前週尾先入職，會遲多一個星期） */
+function hireStart(s) {
+  if (!s.hireQ) return;
+  var n = 0;
+  s.hireQ = s.hireQ.filter(function (h) {
+    if (!h.cv || h.at > s.week) return true;
+    var nh = hireInto(s, { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait }, false);
+    s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']); n++;
+    return false;
+  });
+  if (n) assignRest(s);
+}
 /* ── 一週 ── */
 function shopStep(s) {
   var rng = makeRng((s.seed * 7919 + s.week * 104729) >>> 0);
   var o = OPENING[s.op];
-  activatePending(s);
+  activatePending(s); hireStart(s);
   if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
   if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
@@ -604,8 +616,8 @@ function shopStep(s) {
   s.staff = s.staff.filter(function (p) { return !(p.quit && p.quit <= s.day + 7); });
   s.rel = (s.rel || []).filter(function (x) { return s.staff.some(function (p) { return p.id === x.a; }) && s.staff.some(function (p) { return p.id === x.b; }); });
   if (s.hireQ) s.hireQ = s.hireQ.filter(function (h) {
-    if (h.at > s.week) return true;
-    var nh = hireInto(s, h.cv ? { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait } : { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
+    if (h.cv || h.at > s.week) return true; /* 玩家請嘅人喺週頭入職（hireStart） */
+    var nh = hireInto(s, { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
     s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']);
     assignRest(s);
     return false;

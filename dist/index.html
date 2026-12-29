@@ -609,9 +609,25 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .plv { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 13px; }
 .plv.good { border-left-color: var(--cash-in); } .plv.bad { border-left-color: var(--cash-out); }
 @media (max-width: 860px) { .smflow { grid-template-columns: 1fr 1fr; } .plbs { grid-template-columns: 1fr; } }
+/* v0.19 建議聘請 */
+.rcw { flex-wrap: wrap; } .rcw > :last-child { margin-left: auto; } .rcw { justify-content: flex-start; }
+.rcp { color: var(--cash-in); } .mini .rcp, .mini .neg { font-size: 12px; }
+.pbody h4.rch { margin: 4px 0 0; }
+/* ── v0.20 三級定義同硬件配合 ── */
+.lvleg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.lvleg > div { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 12px; line-height: 1.45; } .lvleg b { display: block; } .lvleg span { color: var(--text-secondary); }
+.ovtog { align-items: center; } .ovtog .ovhead { margin-left: 6px; } .ovleg { margin: 0; } @media (max-height: 760px) and (min-width: 761px) { .ovleg { display: none; } .ovtog .chip { line-height: 16px; } } .ovtog .chip { padding-top: 2px; padding-bottom: 2px; }
+.hwt { margin-top: 8px; } .hwt h4 { margin: 10px 0 2px; }
+.hwr { display: grid; grid-template-columns: 92px repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 7px 0; border-top: 1px solid var(--line); align-items: start; }
+.hwr .lnk { text-align: left; font-size: 13px; }
+.hwc { font-size: 12px; line-height: 1.45; min-width: 0; } .hwc.has { opacity: .6; }
+.hwh { display: flex; justify-content: space-between; gap: 6px; color: var(--text-secondary); font-size: 11.5px; } .hwh b { font-weight: 600; }
+.hwi { display: block; margin-top: 2px; } .hwi i { display: block; font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
+@media (max-width: 760px) { .lvleg { grid-template-columns: 1fr; } .hwr { grid-template-columns: 1fr; } }
+.mrg .erow { grid-template-columns: minmax(96px, 190px) minmax(0, 1fr); }
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></head><body class="game"><div id="view"></div><div id="hud" hidden></div><div id="panel" class="glass" hidden></div><div id="toasts"></div><div id="title" hidden></div><div id="sbWrap" hidden><div class="sbback"><button class="pill" data-act="sbBack">返主選單</button></div><div class="sb" id="sb"></div></div><div id="pops"></div><div id="bubble" hidden></div><div id="fail" hidden></div><div id="modalWrap" hidden></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.18.0';
+var VERSION = 'v0.20.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -689,130 +705,189 @@ var PACK_COST = 3;        /* 每張外賣紙盒紙袋（示範估算） */
 
 /* ==== p_depts ==== */
 /* p_depts.js — AI 崗位（三組，17 個）。費用同效果全部係示範估算。
-   levels[i] = L(i+1)：{title, tools, flow, guard, steps, setup, fee, weeks}
+   三級定義（v0.20）：L1 數位化（紙同口頭變電子，大部分餐廳已經有）；L2 自動化（流程固定，AI 最多做其中一步）；
+   L3 Agentic（AI 自己睇情況、決定下一步、跨系統做嘢，超出界線就問人）。
+   levels[i] = L(i+1)：{title, ai, tools, flow, guard, steps, setup, fee, weeks, hw, hwNote}
+   hw = [[名, 幾多件, 單價, 點解要]]：升到嗰級要新增嘅硬件，已經包喺 setup 入面；空＝唔使加，hwNote 講用返乜。
+   ai = 1：嗰級有用 AI 模型（影響模型價錢同準確度），唔等於 agentic。
    fee = 每月月費（基本），部分崗位按用量加（見 aiFeeOf）。 */
+var LV_INFO = [null,
+  { name: '數位化', text: '紙同口頭變電子紀錄，大部分餐廳已經有。人睇、人決定、人做。' },
+  { name: '自動化', text: '跟你定好嘅規則自動行，AI 最多做其中一步。遇到例外就停低搵人。' },
+  { name: 'Agentic', text: 'AI 自己睇情況、決定下一步、跨幾個系統做埋。超出你定嘅界線就要問人；成本同出錯機會都高啲。' }];
 var DEPTS = [
   /* ── 節省時間 ── */
   { id: 'ord', seal: '落', name: '落單', kind: 'time', who: '樓面',
     desc: '客人落單、改單、備註（少甜、走冰、茶走）。', effect: '樓面每位客落單時間；落錯單；長者體驗',
     levels: [
-      { title: '平板落單＋印單', ai: 0, tools: 'POS 平板（例如 Eats365、iChef）', flow: '樓面撳平板 → 廚房同水吧自動出單 → 收銀對數', guard: '樓面口頭覆單', steps: '入餐牌 → 設廚房／水吧打印機 → 樓面練一日', setup: 8000, fee: 600, weeks: 1 },
-      { title: 'QR／WhatsApp 落單，AI 解術語同備註', ai: 1, tools: 'QR 落單系統（例如 DimOrder、Eats365 QR）＋大型語言模型解備註', flow: '客掃碼或 WhatsApp → AI 將「少甜走冰」轉成標準選項 → 出單 → 長者照人手', guard: '有奇怪備註（例如「同上次一樣」）轉人覆', steps: '每枱 QR 牌 → 餐牌加圖 → 設「長者可以照舊叫人落單」', setup: 5000, fee: 1200, weeks: 2 },
-      { title: '語音落單＋記熟客「老樣」', ai: 1, tools: '語音辨識＋大型語言模型（例如 Whisper、Google 語音 API）', flow: '長者講 → AI 寫單同讀返出嚟 → 樓面確認 → 出單；熟客「老樣」自動帶出', guard: 'AI 讀返張單畀客聽，樓面撳確認先出', steps: '樓面配耳機咪 → 錄熟客老樣 → 試行一星期', setup: 12000, fee: 2800, weeks: 3 }
+      { title: '平板落單＋自動印單', ai: 0, tools: 'POS 平板（例如 Eats365、iChef）', flow: '樓面撳平板 → 廚房同水吧自動出單 → 收銀對數', guard: '樓面口頭覆單', steps: '入餐牌 → 設廚房／水吧打印機 → 樓面練一日', setup: 8000, fee: 600, weeks: 1,
+        hw: [['落單平板', 2, 2000, '樓面拎住落單'], ['廚房／水吧打印機', 2, 1500, '即刻印單，唔使行入廚房']], hwNote: '' },
+      { title: '客掃碼自助落單，備註自動轉選項', ai: 1, tools: 'QR 落單系統（例如 DimOrder、Eats365 QR）＋大型語言模型解備註', flow: '客掃碼揀餐 → 少甜、走冰變標準選項 → 自動出單 → 長者照人手', guard: '睇唔明嘅備註（例如「同上次一樣」）轉人覆', steps: '每枱 QR 牌 → 餐牌加圖 → 設「長者可以照舊叫人落單」', setup: 5000, fee: 1200, weeks: 2,
+        hw: [['枱面 QR 牌', 20, 30, '每枱一個，防水防油'], ['商用 Wi-Fi 路由器', 1, 1200, '午市幾十部電話一齊上網都唔斷']], hwNote: '' },
+      { title: 'AI 落單助理：聽、追問、覆單', ai: 1, tools: '語音辨識＋大型語言模型（例如 Whisper、Google 語音 API）', flow: '客講 → AI 寫單 → 唔清楚就追問「凍定熱？」、售罄就提議替代 → 讀返 → 樓面確認先出單；樓面揀返熟客，AI 帶出「老樣」', guard: '樓面撳確認先出單；AI 唔可以自己改價或者送嘢', steps: '樓面配耳機咪 → 試聽午市嘈音 → 錄熟客老樣（要客同意）→ 試行一星期', setup: 12000, fee: 2800, weeks: 3,
+        hw: [['降噪耳機咪', 2, 1500, '午市好嘈，普通電話咪會聽錯']], hwNote: '' }
     ] },
   { id: 'kds', seal: '廚', name: '出單排序', kind: 'time', who: '廚房',
-    desc: '廚房同水吧出單次序、併單。', effect: '廚房效率；出餐等候',
+    desc: '廚房同水吧出單次序、邊張單可以一齊炒。', effect: '廚房效率；出餐等候；重炒',
     levels: [
-      { title: '廚房顯示屏', ai: 0, tools: '廚房顯示屏（KDS）', flow: '單入屏 → 師傅撳完成', guard: '師傅自己排', steps: '裝屏 → 連 POS', setup: 6000, fee: 400, weeks: 1 },
-      { title: 'AI 按爐頭排次序、併同款單', ai: 1, tools: 'KDS＋排程模型', flow: '單入 → AI 按爐頭同出餐時間排 → 同款併炒', guard: '師傅可以拖次序', steps: '入每款菜嘅工序時間 → 試兩星期', setup: 3000, fee: 900, weeks: 2 },
-      { title: 'AI 預估出餐時間同預先備料', ai: 1, tools: 'KDS＋預測模型', flow: '按過去人流預先備料 → 落單即講幾耐有得食', guard: '備料量由師傅批', steps: '連人流數據 → 設備料提示', setup: 6000, fee: 1800, weeks: 3 }
+      { title: '廚房顯示屏', ai: 0, tools: '廚房顯示屏（KDS）', flow: '單入屏 → 師傅自己睇、自己排 → 撳完成', guard: '師傅自己排', steps: '裝屏 → 連 POS', setup: 6000, fee: 400, weeks: 1,
+        hw: [['防油顯示屏連掛架', 2, 2800, '廚房、水吧各一個，代替紙單']], hwNote: '' },
+      { title: '自動排次序，只併未落鑊嘅同款單', ai: 1, tools: 'KDS＋排程規則', flow: '師傅落鑊就撳「開始」→ 嗰張單鎖住 → 系統只將仲未開始嘅同款單排埋一鑊，每鑊有份數上限 → 師傅撳完成', guard: '師傅可以拆單、拖次序；唔記得撳「開始」系統就會估錯', steps: '入每款菜嘅工序時間同每鑊上限 → 師傅練撳「開始」→ 試兩星期', setup: 5000, fee: 900, weeks: 2,
+        hw: [['爐頭按鈕（開始／完成）', 2, 1500, '一般顯示屏只知「完成」，要加「開始」先知邊張單已經落鑊']], hwNote: '' },
+      { title: 'AI 睇住爐頭，邊做邊改計劃', ai: 1, tools: 'KDS＋影像辨識＋AI 代理', flow: '鏡頭認到邊隻鑊炒緊乜、炒到邊 → AI 重排未落鑊嘅單、預先叫備料 → 塞爐就通知樓面同客講要等幾耐', guard: '鏡頭冇把握就問師傅；熟未熟、可唔可以出餐一定由師傅決定', steps: '裝鏡頭同主機 → 影兩星期教佢認菜 → 每日收舖抹鏡 → 師傅覆核先放手', setup: 18000, fee: 2600, weeks: 4,
+        hw: [['爐頭上方耐熱防油鏡頭', 2, 3000, '睇邊隻鑊用緊、炒緊乜；有油煙蒸氣，會認錯'], ['廚房運算主機', 1, 6000, '影片喺舖頭即場計，唔使上載'], ['高溫位置拉線安裝', 1, 2000, '要避開爐火同抽油煙機']], hwNote: '' }
     ] },
   { id: 'rota', seal: '排', name: '排更', kind: 'time', who: '老闆',
     desc: '排更、休息日、法定假日補假、加班。', effect: '老闆排更時間；繁忙時段人手',
     levels: [
-      { title: '排更表', ai: 0, tools: '試算表範本', flow: '老闆填表 → 貼喺後巷門', guard: '老闆', steps: '入員工返工日', setup: 0, fee: 150, weeks: 1 },
-      { title: 'AI 按人流同法例排更', ai: 1, tools: '排更軟件＋AI 建議', flow: 'AI 按上星期人流排 → 檢查休息日同補假 → 老闆批', guard: '老闆批先出', steps: '入勞工假 → 入每人限制', setup: 2000, fee: 500, weeks: 1 },
-      { title: 'AI 自動調更＋辭職預警', ai: 1, tools: '排更軟件＋AI', flow: '有人請病假 → AI 搵人頂 → 加班過多預警', guard: '加班同調更要老闆批', steps: '連打卡 → 設預警', setup: 3000, fee: 1200, weeks: 2 }
+      { title: '電子排更表', ai: 0, tools: '試算表範本', flow: '老闆填表 → 傳去員工群組', guard: '老闆', steps: '入員工返工日', setup: 0, fee: 150, weeks: 1,
+        hw: [], hwNote: '用返老闆部電話或者電腦' },
+      { title: '按人流同法例自動排更', ai: 1, tools: '排更軟件＋人流預測', flow: '每星期按上星期人流出更表 → 自動檢查休息日同補假 → 老闆批', guard: '老闆批先出', steps: '入勞工假 → 入每人限制', setup: 2000, fee: 500, weeks: 1,
+        hw: [['打卡平板', 1, 1500, '要有真實返工時間，先計到加班同補假']], hwNote: '' },
+      { title: 'AI 調更助理：有人請假自己搵人頂', ai: 1, tools: '排更軟件＋AI 代理', flow: '有人請病假 → AI 計邊個啱、逐個問 → 有人應承就改更表 → 老闆批；加班過多就提早預警', guard: '加班、調更要老闆批；唔可以迫員工返工', steps: '設搵人次序同加班上限 → 設預警', setup: 3000, fee: 1200, weeks: 2,
+        hw: [], hwNote: '用返 L2 打卡平板；AI 用 WhatsApp 問人' }
     ] },
   { id: 'stock', seal: '貨', name: '入貨盤點', kind: 'time', who: '老闆',
     desc: '每日入貨、盤點、雪櫃同乾貨倉。', effect: '老闆入貨時間；缺貨',
     levels: [
-      { title: '存貨表', ai: 0, tools: '試算表', flow: '收工點貨 → 打電話落單', guard: '老闆', steps: '列晒貨品同安全存量', setup: 0, fee: 200, weeks: 1 },
-      { title: 'AI 預測用量出入貨單', ai: 1, tools: '庫存軟件＋預測模型', flow: '按天氣、日子、假期預測 → 出入貨單 → 老闆改 → 發供應商', guard: '老闆批單', steps: '入三個月用量 → 設供應商', setup: 3000, fee: 800, weeks: 2 },
-      { title: 'AI 直接 WhatsApp 供應商落單', ai: 1, tools: '庫存軟件＋WhatsApp 商業 API', flow: 'AI 落單 → 供應商回覆 → AI 對收貨', guard: '大單（超過平時 1.5 倍）要老闆批', steps: '供應商同意用 WhatsApp 格式', setup: 4000, fee: 1800, weeks: 3 }
+      { title: '電子存貨表', ai: 0, tools: '試算表', flow: '收工用電話點貨 → 睇表打電話落單', guard: '老闆', steps: '列晒貨品同安全存量', setup: 0, fee: 200, weeks: 1,
+        hw: [], hwNote: '用返電話點貨' },
+      { title: '低過存量自動出入貨單', ai: 1, tools: '庫存軟件＋預測模型', flow: '賣一碟就扣一碟料 → 按天氣、日子計明日用量 → 出入貨單 → 老闆改 → 發供應商', guard: '老闆批單；每星期要人手點一次貨，唔係個數會越走越遠', steps: '入每款菜用料 → 入三個月用量 → 設供應商', setup: 3000, fee: 800, weeks: 2,
+        hw: [['標籤打印機連掃描器', 1, 1500, '每箱貨貼日期標籤，一掃就入數']], hwNote: '' },
+      { title: 'AI 採購助理：落單、追貨、搵替代', ai: 1, tools: '庫存軟件＋AI 代理＋WhatsApp 商業 API', flow: 'AI 睇存量同預測 → 同供應商落單 → 冇貨就問第二間或者提議改餐 → 收貨對數', guard: '大單（超過平時 1.5 倍）同新供應商要老闆批', steps: '供應商同意用 WhatsApp 落單 → 設每日上限', setup: 5500, fee: 1800, weeks: 3,
+        hw: [['收貨連線磅', 1, 1800, 'AI 睇唔到實物，要磅重先對到有冇短秤']], hwNote: '' }
     ] },
   { id: 'acct', seal: '數', name: '帳目日結', kind: 'time', who: '老闆',
     desc: '日結、對平台結算、八達通同現金。', effect: '老闆帳目時間；漏數',
     levels: [
-      { title: '收銀機日結', ai: 0, tools: 'POS 日結報表', flow: '收工印報表 → 入簿', guard: '老闆', steps: '設付款方式', setup: 0, fee: 300, weeks: 1 },
-      { title: 'AI 對數', ai: 1, tools: '雲端會計（例如 Xero）＋AI 對帳', flow: 'AI 對平台結算、八達通、現金 → 標異常', guard: '異常老闆睇', steps: '連銀行同平台報表', setup: 2000, fee: 700, weeks: 2 },
-      { title: 'AI 每週帳單＋強積金同稅提醒', ai: 1, tools: '雲端會計＋AI', flow: '每週出帳單 → 月尾出強積金 → 年尾交會計師', guard: '會計師年結', steps: '設員工資料', setup: 3000, fee: 1500, weeks: 2 }
+      { title: '收銀機電子日結', ai: 0, tools: 'POS 日結報表', flow: '收工出報表 → 入簿', guard: '老闆', steps: '設付款方式', setup: 0, fee: 300, weeks: 1,
+        hw: [], hwNote: '用返現有收銀機' },
+      { title: '自動對數', ai: 1, tools: '雲端會計（例如 Xero）＋自動對帳', flow: '平台結算、八達通、銀行自動入數 → 逐條對 → 對唔上就標紅', guard: '異常老闆睇；現金仍然要人手數', steps: '連銀行同平台報表', setup: 2000, fee: 700, weeks: 2,
+        hw: [], hwNote: '用電話影單據就得' },
+      { title: 'AI 帳務助理：查差額、追數、備文件', ai: 1, tools: '雲端會計＋AI 代理', flow: '對唔上就自己翻單搵原因 → 寫好信追平台 → 月尾備強積金、年尾備報稅文件', guard: '過數、報稅一定要老闆撳；會計師年結', steps: '設員工資料 → 設 AI 只可以睇、唔可以過數', setup: 3000, fee: 1500, weeks: 2,
+        hw: [], hwNote: '純軟件，唔使加嘢' }
     ] },
   { id: 'hyg', seal: '衛', name: '衛生紀錄', kind: 'time', who: '部長',
     desc: '雪櫃溫度、清潔紀錄、巡查文件。', effect: '紀錄時間；扣分風險；雪櫃壞咗早知',
     levels: [
-      { title: '紙本紀錄表', ai: 0, tools: '紀錄表', flow: '每日寫溫度同清潔', guard: '部長', steps: '貼表', setup: 300, fee: 0, weeks: 1 },
-      { title: '溫度感應器＋AI 提醒', ai: 1, tools: 'IoT 溫度感應器＋提醒', flow: '溫度超標即時通知 → 清潔未做提醒', guard: '清潔一定要人做', steps: '每個雪櫃裝感應器', setup: 4000, fee: 350, weeks: 1 },
-      { title: 'AI 預備巡查文件、異常即報', ai: 1, tools: '感應器＋AI 文件', flow: 'AI 整理紀錄 → 巡查前一鍵出文件', guard: '部長每週覆核', steps: '設清潔清單', setup: 2000, fee: 900, weeks: 2 }
+      { title: '電子檢查表', ai: 0, tools: '電話表格', flow: '人手探溫 → 用電話剔清潔表、影相', guard: '部長', steps: '將紙本表變做電話表格', setup: 300, fee: 0, weeks: 1,
+        hw: [['手持探溫針', 1, 250, '每日人手量雪櫃同熱食']], hwNote: '' },
+      { title: '溫度自動記錄，超標即響', ai: 1, tools: 'IoT 溫度感應器＋提醒', flow: '感應器每幾分鐘記一次 → 超標即時通知 → 清潔未做自動提醒', guard: '清潔一定要人做', steps: '每個雪櫃裝感應器', setup: 4000, fee: 350, weeks: 1,
+        hw: [['雪櫃溫度感應器', 4, 600, '每個雪櫃、冰格一粒'], ['感應器接收器', 1, 800, '收齊數據上網']], hwNote: '' },
+      { title: 'AI 衛生助理：搵原因、叫維修、備文件', ai: 1, tools: '感應器＋AI 代理', flow: '溫度異常 → AI 分辨係冇閂門定壓縮機壞 → 通知人搬貨、約維修 → 巡查前備齊文件', guard: '搬貨、清潔、掉唔掉食物由部長決定；維修費要老闆批', steps: '設清潔清單 → 設維修電話', setup: 3500, fee: 900, weeks: 2,
+        hw: [['雪櫃門感應器', 4, 250, '分到係冇閂好門定係壞機'], ['雪櫃電流感應器', 4, 200, '壓縮機轉差可以早幾日知']], hwNote: '' }
     ] },
   { id: 'msg', seal: '覆', name: '電話同訊息', kind: 'time', who: '收銀',
     desc: '覆電話、WhatsApp、訂位、外賣查詢、負評。', effect: '收銀被打斷時間；回覆等候',
     levels: [
-      { title: '自動回覆', ai: 0, tools: 'WhatsApp Business 自動回覆', flow: '營業時間、餐牌自動覆', guard: '收銀', steps: '設快速回覆', setup: 0, fee: 100, weeks: 1 },
-      { title: 'AI 覆訊息同負評草稿', ai: 1, tools: 'WhatsApp Business API＋大型語言模型', flow: 'AI 覆查詢 → 負評出草稿 → 人批', guard: '負評同投訴要人批', steps: '入常見問題', setup: 2000, fee: 600, weeks: 2 },
-      { title: 'AI 語音覆電話', ai: 1, tools: '語音 AI 電話', flow: 'AI 接電話 → 記外賣單或訂位 → 讀返確認', guard: '聽唔明轉人', steps: '設轉駁', setup: 5000, fee: 2200, weeks: 3 }
+      { title: 'WhatsApp 商業帳號＋預設回覆', ai: 0, tools: 'WhatsApp Business 自動回覆', flow: '營業時間、餐牌自動覆', guard: '收銀', steps: '設快速回覆', setup: 0, fee: 100, weeks: 1,
+        hw: [], hwNote: '用返舖頭部電話' },
+      { title: '自動覆常見問題，負評出草稿', ai: 1, tools: 'WhatsApp Business API＋大型語言模型', flow: '訊息自動分類 → 常見問題即覆 → 負評出草稿 → 人批', guard: '負評同投訴要人批', steps: '入常見問題', setup: 2000, fee: 600, weeks: 2,
+        hw: [], hwNote: '純軟件，唔使加嘢' },
+      { title: 'AI 接線助理：接電話、訂位、跟進', ai: 1, tools: '語音 AI 電話＋AI 代理', flow: 'AI 接電話 → 查有冇位 → 訂位或者記外賣單 → 讀返確認 → 遲到會打去問', guard: '聽唔明、投訴、客人發火即刻轉人', steps: '設轉駁 → 開場講明係 AI', setup: 5000, fee: 2200, weeks: 3,
+        hw: [['網絡電話轉換器', 1, 1200, '將舖頭固網電話接去 AI']], hwNote: '' }
     ] },
   /* ── 增加收入 ── */
   { id: 'own', seal: '外', name: '自家外賣', kind: 'earn', who: '收銀',
     desc: '自家 WhatsApp／電話外賣，避開平台抽佣。', effect: '自家外賣單；平台佣金',
     levels: [
-      { title: 'WhatsApp 餐牌＋人手接單', ai: 0, tools: 'WhatsApp Business 目錄', flow: '客睇目錄 → 傳訊息 → 收銀抄單', guard: '收銀', steps: '影餐牌相 → 門口貼 QR', setup: 1000, fee: 0, weeks: 1 },
-      { title: 'AI 接 WhatsApp 外賣單', ai: 1, tools: 'WhatsApp API＋大型語言模型＋網上付款', flow: 'AI 收單 → 計錢 → 出付款連結 → 入廚房', guard: '冇付款嘅單人手覆', steps: '連 POS → 設自取時間', setup: 3000, fee: 900, weeks: 2 },
-      { title: 'AI 語音外賣＋熟客一鍵翻單', ai: 1, tools: '語音 AI＋會員', flow: '熟客打嚟講「老樣」→ AI 落單', guard: 'AI 讀返確認', steps: '連會員', setup: 4000, fee: 2000, weeks: 3 }
+      { title: 'WhatsApp 餐牌＋人手接單', ai: 0, tools: 'WhatsApp Business 目錄', flow: '客睇目錄 → 傳訊息 → 收銀抄單', guard: '收銀', steps: '影餐牌相 → 門口貼 QR', setup: 1000, fee: 0, weeks: 1,
+        hw: [['門口 QR 海報', 2, 150, '等客掃到你個 WhatsApp']], hwNote: '' },
+      { title: '自動收單、收錢、入廚房', ai: 1, tools: 'WhatsApp API＋大型語言模型＋網上付款', flow: '客傳單 → 轉做標準單 → 計錢 → 出付款連結 → 俾咗錢先入廚房', guard: '冇付款、睇唔明嘅單轉人手', steps: '連 POS → 設自取時間', setup: 4000, fee: 900, weeks: 2,
+        hw: [['外賣單／貼紙打印機', 1, 1500, '每袋貼名同時間，唔會派錯']], hwNote: '' },
+      { title: 'AI 外賣助理：傾到落單、夾時間', ai: 1, tools: '語音 AI＋會員＋AI 代理', flow: '熟客講「老樣」→ AI 查售罄同廚房塞唔塞 → 提議替代、夾自取時間 → 落單 → 遲咗主動通知', guard: 'AI 讀返確認；退款要人批', steps: '連會員 → 設每小時最多幾多單', setup: 4000, fee: 2000, weeks: 3,
+        hw: [], hwNote: '用返 L2 打印機；接電話用返舖頭條線' }
     ] },
   { id: 'crm', seal: '會', name: '熟客會員', kind: 'earn', who: '老闆',
     desc: '熟客紀錄、早察覺流失、生日優惠。', effect: '熟客留存；新客變熟客',
     levels: [
-      { title: '印仔卡', ai: 0, tools: '紙印仔卡', flow: '每餐一個印', guard: '收銀', steps: '印卡', setup: 500, fee: 100, weeks: 1 },
-      { title: 'AI 會員＋流失燈號', ai: 1, tools: '會員系統＋AI 分析', flow: '記到店紀錄 → 熟客少咗嚟亮黃燈 → 老闆決定點做', guard: '優惠由老闆揀', steps: '登記熟客（要同意）', setup: 2000, fee: 700, weeks: 2 },
-      { title: 'AI 即時預警＋自動送優惠', ai: 1, tools: '會員系統＋AI', flow: '紅燈即時通知 → 可設自動送優惠', guard: '優惠上限', steps: '設預算', setup: 3000, fee: 1600, weeks: 3 }
+      { title: '電子印仔卡', ai: 0, tools: '電話號碼印仔', flow: '每餐報電話儲一個印', guard: '收銀', steps: '設印仔規則 → 印登記牌', setup: 500, fee: 100, weeks: 1,
+        hw: [['櫃面登記 QR 牌', 2, 100, '客自己掃碼登記']], hwNote: '' },
+      { title: '自動流失燈號', ai: 1, tools: '會員系統＋分析規則', flow: '記到店紀錄 → 熟客少咗嚟自動亮黃燈 → 老闆決定點做', guard: '優惠由老闆揀', steps: '登記熟客（要同意）', setup: 2500, fee: 700, weeks: 2,
+        hw: [['櫃面會員掃碼器', 1, 900, '埋單順手掃，唔使人手打電話號碼']], hwNote: '' },
+      { title: 'AI 熟客助理：估原因、揀做法、睇結果', ai: 1, tools: '會員系統＋AI 代理', flow: '紅燈 → AI 睇佢以前食乜、幾時嚟、上次等咗幾耐 → 喺預算內揀優惠或者叫老闆打電話 → 睇佢有冇返嚟，冇效就停', guard: '每月優惠上限；客話唔要就唔可以再傳', steps: '設預算 → 設每人最多幾耐傳一次', setup: 3000, fee: 1600, weeks: 3,
+        hw: [], hwNote: '純軟件，唔使加嘢' }
     ] },
   { id: 'soc', seal: '影', name: '社交媒體', kind: 'earn', who: '老闆',
     desc: '每日餐牌圖、短片。', effect: '上班族同學生新客',
     levels: [
-      { title: '範本出圖', ai: 0, tools: '設計範本（例如 Canva）', flow: '老闆影相 → 套範本 → 出帖', guard: '老闆', steps: '開專頁', setup: 0, fee: 150, weeks: 1 },
-      { title: 'AI 出每日餐牌圖同文案', ai: 1, tools: '圖像生成＋大型語言模型', flow: '入今日餐 → AI 出圖同文 → 老闆批 → 出帖', guard: '價錢要人覆（出錯要照價賣）', steps: '入品牌色同字款', setup: 1000, fee: 500, weeks: 2 },
-      { title: 'AI 剪短片＋按反應調內容', ai: 1, tools: '影片生成同剪輯 AI', flow: '每週短片 → 睇反應 → 調題材', guard: '老闆批', steps: '影素材', setup: 2000, fee: 1200, weeks: 3 }
+      { title: '範本出圖', ai: 0, tools: '設計範本（例如 Canva）', flow: '老闆影相 → 套範本 → 出帖', guard: '老闆', steps: '開專頁', setup: 500, fee: 150, weeks: 1,
+        hw: [['電話腳架連補光燈', 1, 350, '食物相夠光先靚']], hwNote: '' },
+      { title: '自動出每日餐牌圖', ai: 1, tools: '圖像範本＋大型語言模型', flow: '由 POS 攞今日餐同價錢 → 自動套圖同寫文 → 老闆批 → 定時出帖', guard: '價錢要人覆（出錯要照價賣）；食物相用真相，唔用 AI 畫', steps: '入品牌色同字款 → 影晒招牌菜', setup: 1000, fee: 500, weeks: 2,
+        hw: [], hwNote: '用返 L1 影嘅相' },
+      { title: 'AI 小編：定題材、剪片、睇反應再改', ai: 1, tools: '影片剪輯 AI＋AI 代理', flow: 'AI 定每週題材 → 叫你影邊幾段 → 剪片 → 睇反應 → 下週改題材', guard: '每條片老闆批先出；員工同客人入鏡要同意', steps: '影素材 → 設唔可以講嘅嘢', setup: 2500, fee: 1200, weeks: 3,
+        hw: [['無線咪連手持穩定器', 1, 1200, '舖頭嘈，片要收到人聲']], hwNote: '' }
     ] },
   { id: 'svc', seal: '服', name: '服務升級', kind: 'earn', who: '樓面',
     desc: '令唔同客群食得舒服啲、叫多啲：雙語餐牌同術語圖解、取號叫位、推介加配。', effect: '遊客消費；等位走客；每位消費',
     levels: [
-      { title: '雙語餐牌＋茶記術語圖解', ai: 1, tools: 'AI 翻譯＋圖像生成（例如 DeepL、Canva）', flow: 'AI 將餐牌譯做普通話同英文 → 「走冰」「鴛鴦」「飛沙走奶」配圖解 → 老闆同師傅校 → 印牌同放上 QR 餐牌', guard: '價錢同致敏食材一定要人覆', steps: '影晒餐牌 → 揀十個最多人問嘅術語 → 印牌', setup: 2000, fee: 300, weeks: 1 },
-      { title: '加：取號＋WhatsApp 叫位', ai: 1, tools: 'WhatsApp 取號系統＋AI 回覆（例如 WhatsApp Business API）', flow: '客喺門口掃碼取號 → 去附近行吓 → 快到位 WhatsApp 通知 → 部長帶位', guard: '長者可以照舊同部長講，部長幫佢取號', steps: '門口貼取號 QR → 設叫位訊息 → 部長試一星期', setup: 3000, fee: 800, weeks: 2 },
-      { title: '加：AI 推介加配＋熟客口味提示', ai: 1, tools: 'POS＋推介模型', flow: '落單時提示「加蛋 +$6」「凍飲 +$3」；樓面平板見到熟客口味（少甜、走蔥）', guard: '每張單最多推一次；長者同唔想被推銷嘅客唔推', steps: '設加配價 → 設唔推名單 → 樓面試兩星期', setup: 4000, fee: 1500, weeks: 3 }
+      { title: '雙語電子餐牌＋茶記術語圖解', ai: 0, tools: '翻譯軟件＋設計範本（例如 DeepL、Canva）', flow: '餐牌譯做普通話同英文 → 「走冰」「鴛鴦」「飛沙走奶」配圖解 → 老闆同師傅校 → 印牌同放上 QR 餐牌', guard: '價錢同致敏食材一定要人覆', steps: '影晒餐牌 → 揀十個最多人問嘅術語 → 印牌', setup: 2000, fee: 300, weeks: 1,
+        hw: [['雙語枱牌', 20, 40, '每枱一塊，遊客唔使逐個問']], hwNote: '' },
+      { title: '加：自動取號叫位', ai: 1, tools: 'WhatsApp 取號系統（例如 WhatsApp Business API）', flow: '客喺門口取號 → 去附近行吓 → 快到位自動 WhatsApp 通知 → 部長帶位', guard: '長者可以照舊同部長講，部長幫佢取號', steps: '門口擺取號機 → 設叫位訊息 → 部長試一星期', setup: 4000, fee: 800, weeks: 2,
+        hw: [['門口取號平板連票機', 1, 2800, '冇電話或者唔想俾號碼嘅客都攞到飛']], hwNote: '' },
+      { title: '加：AI 樓面助理，睇情況先推介', ai: 1, tools: 'POS＋AI 代理', flow: 'AI 睇呢枱客口味、廚房塞唔塞、有乜貨要清 → 決定推唔推、推乜（「加蛋 +$6」）→ 樓面自己決定講唔講', guard: '每張單最多推一次；長者同唔想被推銷嘅客唔推', steps: '設加配價 → 設唔推名單 → 樓面試兩星期', setup: 5000, fee: 1500, weeks: 3,
+        hw: [['樓面手提機', 1, 2000, '樓面行到枱邊就睇到提示']], hwNote: '' }
     ] },
   { id: 'price', seal: '價', name: '時段定價', kind: 'earn', who: '老闆',
-    desc: '下午茶、晚市淡時優惠、落雨外賣優惠。', effect: '淡時客量；平均消費',
+    desc: '下午茶、晚市淡時優惠、落雨外賣優惠。只郁優惠，唔加原價。', effect: '淡時客量；平均消費',
     levels: [
-      { title: '固定下午茶餐', ai: 0, tools: '餐牌', flow: '固定時段優惠', guard: '老闆', steps: '印餐牌', setup: 500, fee: 0, weeks: 1 },
-      { title: 'AI 建議淡時優惠', ai: 1, tools: 'POS 數據＋AI', flow: 'AI 搵淡時 → 建議優惠 → 老闆揀', guard: '老闆批', steps: '連 POS', setup: 1000, fee: 400, weeks: 2 },
-      { title: 'AI 按天氣同人流即時調優惠', ai: 1, tools: 'POS＋天氣數據＋AI', flow: '落雨 → 外賣優惠；淡 → 推下午茶', guard: '設最低價', steps: '設底價', setup: 2000, fee: 1000, weeks: 2 }
+      { title: 'POS 固定下午茶價', ai: 0, tools: 'POS 時段價', flow: '夠鐘自動轉下午茶價', guard: '老闆', steps: '設時段同價錢 → 印餐牌', setup: 500, fee: 0, weeks: 1,
+        hw: [], hwNote: '用返收銀機' },
+      { title: '淡時自動開優惠', ai: 1, tools: 'POS 數據＋規則', flow: '老闆定條件（例如下午茶連續半個鐘少過三成枱）→ 夠條件自動出優惠 → 返旺就停', guard: '條件同折扣由老闆定', steps: '連 POS → 設條件', setup: 1000, fee: 400, weeks: 2,
+        hw: [], hwNote: '優惠出喺 QR 餐牌同 WhatsApp' },
+      { title: 'AI 優惠助理：試、比較、再調', ai: 1, tools: 'POS＋天氣數據＋AI 代理', flow: 'AI 睇天氣、人流、剩貨 → 揀今日優惠 → 改門口屏 → 計有冇多賺 → 冇效就換', guard: '設最低價；已落單嘅客照原先講好嘅價', steps: '設底價 → 設每日最多改兩次', setup: 5500, fee: 1000, weeks: 2,
+        hw: [['門口電子餐牌屏', 1, 3500, '優惠臨時改，門口個價一定要同步']], hwNote: '' }
     ] },
   { id: 'corp', seal: '到', name: '寫字樓到會', kind: 'earn', who: '老闆',
     desc: '附近寫字樓團體早餐、會議茶點。', effect: '新收入線（佔早餐廚房同人手）',
     levels: [
-      { title: '印傳單＋電話接單', ai: 0, tools: '傳單', flow: '派傳單 → 電話接', guard: '老闆', steps: '設到會餐牌', setup: 1500, fee: 0, weeks: 1 },
-      { title: 'AI 報價同確認單', ai: 1, tools: '網上表格＋AI 報價', flow: '公司填表 → AI 報價 → 確認 → 排早餐產能', guard: '大單老闆覆', steps: '設最少份數', setup: 2000, fee: 500, weeks: 2 },
-      { title: 'AI 搵客＋定期訂單', ai: 1, tools: 'AI 拓客＋自動續單', flow: 'AI 搵附近公司 → 發提案 → 轉定期', guard: '老闆批提案', steps: '設送貨範圍', setup: 3000, fee: 1200, weeks: 3 }
+      { title: '網上到會餐牌＋表格', ai: 0, tools: '網上表格', flow: '公司填表 → 老闆打電話覆', guard: '老闆', steps: '設到會餐牌 → 印傳單', setup: 1500, fee: 0, weeks: 1,
+        hw: [['保溫送餐箱', 2, 600, '十幾份早餐送到仲熱']], hwNote: '' },
+      { title: '自動報價同排產能', ai: 1, tools: '網上表格＋報價規則', flow: '公司填表 → 按份數自動報價 → 撞正早市做唔切就建議第二個鐘 → 確認', guard: '大單老闆覆', steps: '設最少份數 → 設早市最多做幾多份', setup: 2000, fee: 500, weeks: 2,
+        hw: [], hwNote: '純軟件，唔使加嘢' },
+      { title: 'AI 到會營業員：搵客、跟進、續單', ai: 1, tools: 'AI 代理＋公開公司資料', flow: 'AI 搵附近公司 → 寫提案 → 老闆批 → 跟進 → 食完問意見 → 傾定期單', guard: '老闆批提案同折扣；對方話唔要就唔再搵', steps: '設送貨範圍 → 設每週最多聯絡幾多間', setup: 4500, fee: 1200, weeks: 3,
+        hw: [['保溫送餐箱', 2, 600, '單多咗要多兩個輪住用'], ['摺疊手推車', 1, 400, '一次送到幾間']], hwNote: '' }
     ] },
   /* ── 慳成本 ── */
   { id: 'waste', seal: '損', name: '損耗追蹤', kind: 'cut', who: '廚房',
     desc: '叉燒、湯底、多士預製量；倒嘢紀錄。', effect: '食材損耗',
     levels: [
-      { title: '倒嘢紀錄簿', ai: 0, tools: '紀錄簿', flow: '收工記倒咗乜', guard: '師傅', steps: '放磅', setup: 300, fee: 100, weeks: 1 },
-      { title: 'AI 預製量建議', ai: 1, tools: 'AI 預測', flow: '按明日預測出預製量', guard: '師傅可以改', steps: '連入貨數據', setup: 1000, fee: 500, weeks: 2 },
-      { title: 'AI 磅＋即時調預製', ai: 1, tools: '智能磅＋AI', flow: '倒嘢即磅 → 調明日', guard: '師傅', steps: '裝磅', setup: 3000, fee: 1100, weeks: 2 }
+      { title: '電子倒嘢紀錄', ai: 0, tools: '電話表格', flow: '收工磅重 → 用電話記倒咗乜', guard: '師傅', steps: '放磅喺廚餘桶側邊', setup: 500, fee: 100, weeks: 1,
+        hw: [['防水電子磅', 1, 350, '記重量，唔好靠估']], hwNote: '' },
+      { title: '自動計明日預製量', ai: 1, tools: '銷售預測', flow: '按明日預測同倒嘢紀錄 → 出預製表', guard: '師傅可以改', steps: '連銷售同入貨數據', setup: 1000, fee: 500, weeks: 2,
+        hw: [], hwNote: '用返 L1 個磅' },
+      { title: 'AI 損耗助理：認到倒乜、搵原因、改計劃', ai: 1, tools: '影像辨識＋AI 代理', flow: '倒嘢即影即磅 → AI 認係乜 → 分係備多咗定炒壞咗 → 改明日備料同入貨', guard: '師傅覆核；認唔到嘅由人揀', steps: '裝磅同鏡頭 → 影兩星期教佢認', setup: 5500, fee: 1100, weeks: 3,
+        hw: [['廚餘桶連線磅', 1, 1800, '一倒就記，唔使等收工'], ['桶上方鏡頭', 1, 1200, '磅只知幾重，要鏡頭先知倒咗乜']], hwNote: '' }
     ] },
   { id: 'buy', seal: '格', name: '入貨格價', kind: 'cut', who: '老闆',
     desc: '比較批發商同街市價錢。', effect: '食材入貨價',
     levels: [
-      { title: '每月問價', ai: 0, tools: '電話', flow: '老闆問兩三間', guard: '老闆', steps: '列供應商', setup: 0, fee: 0, weeks: 1 },
-      { title: 'AI 每週格價', ai: 1, tools: 'AI 整理報價', flow: '收報價 → AI 比較 → 建議', guard: '轉供應商要試貨', steps: '入貨品規格', setup: 500, fee: 300, weeks: 1 },
-      { title: 'AI 自動揀最平合格貨', ai: 1, tools: 'AI 採購', flow: '按規格同品質紀錄揀', guard: '新供應商要試貨', steps: '設品質紀錄', setup: 1000, fee: 800, weeks: 2 }
+      { title: '電子價目表', ai: 0, tools: '試算表', flow: '老闆問兩三間 → 入表比較', guard: '老闆', steps: '列供應商', setup: 0, fee: 0, weeks: 1,
+        hw: [], hwNote: '用返電話或者電腦' },
+      { title: '每週自動格價', ai: 1, tools: '報價整理軟件', flow: '供應商傳報價 → 自動拆做同一單位 → 標出貴過平時嘅貨', guard: '轉唔轉供應商由老闆決定', steps: '入貨品規格', setup: 500, fee: 300, weeks: 1,
+        hw: [], hwNote: '報價單用電話影低就得' },
+      { title: 'AI 格價助理：問價、還價、安排試貨', ai: 1, tools: 'AI 代理', flow: 'AI 逐間問價 → 用過往價錢還價 → 揀兩三間叫樣板 → 師傅試完先建議轉', guard: '新供應商一定要試貨、睇牌照同單據；老闆拍板', steps: '設品質要求 → 設唔可以掂嘅貨源', setup: 1000, fee: 800, weeks: 2,
+        hw: [], hwNote: '純軟件，唔使加嘢' }
     ] },
   { id: 'power', seal: '電', name: '水電煤', kind: 'cut', who: '部長',
-    desc: '爐頭、雪櫃、冷氣按時段開關。', effect: '水電煤',
+    desc: '冷氣、熱水爐、燈、抽風按時段開關。爐火唔交俾系統控制。', effect: '水電煤',
     levels: [
-      { title: '智能插座', ai: 0, tools: '智能插座', flow: '定時開關', guard: '雪櫃唔可以關', steps: '裝插座', setup: 3000, fee: 50, weeks: 1 },
-      { title: 'AI 按人流開冷氣同爐頭', ai: 1, tools: '能源管理＋AI', flow: '淡時減爐頭、調冷氣', guard: '部長', steps: '裝電錶', setup: 2000, fee: 300, weeks: 2 },
-      { title: 'AI 預測＋避高峰', ai: 1, tools: '能源管理＋AI', flow: '預熱避開高峰', guard: '部長', steps: '設排程', setup: 5000, fee: 700, weeks: 2 }
+      { title: '智能電錶，睇到邊樣食電', ai: 0, tools: '智能插座＋電箱感應夾', flow: '電話睇每部機用幾多電 → 人手熄', guard: '雪櫃唔可以關', steps: '裝感應夾同插座', setup: 3000, fee: 50, weeks: 1,
+        hw: [['智能插座', 6, 250, '細電器逐部睇'], ['電箱感應夾', 1, 1000, '睇到冷氣、雪櫃等大機']], hwNote: '' },
+      { title: '按時段同人流自動開關', ai: 1, tools: '能源管理軟件', flow: '淡時調高冷氣、收舖自動熄燈同熱水爐', guard: '爐火一定要人開人熄；雪櫃唔入自動名單', steps: '設時段同溫度', setup: 3500, fee: 300, weeks: 2,
+        hw: [['冷氣連線控制器', 2, 900, '遙控到冷氣溫度'], ['熱水爐／抽風時間掣', 2, 500, '要持牌電工裝']], hwNote: '' },
+      { title: 'AI 能源助理：預先調、搵出食電機', ai: 1, tools: '能源管理＋AI 代理', flow: 'AI 睇天氣同訂位預先調冷氣 → 發現邊部機用電異常 → 查原因、約維修報價', guard: '維修費老闆批；食物安全行先，唔為慳電郁雪櫃', steps: '設溫度上下限 → 設維修電話', setup: 5000, fee: 700, weeks: 2,
+        hw: [['室內溫濕度感應器', 4, 300, '樓面唔同角落冷熱唔同'], ['單機電流感應器', 4, 350, '逐部大機睇，先知邊部老化']], hwNote: '' }
     ] },
   { id: 'train', seal: '訓', name: '新人培訓', kind: 'cut', who: '部長',
     desc: '水吧同樓面 SOP、術語練習。', effect: '新人上手週數；新人落錯單',
     levels: [
-      { title: 'SOP 短片', ai: 0, tools: '手機短片', flow: '師傅影示範', guard: '師傅', steps: '影十條片', setup: 2000, fee: 100, weeks: 1 },
-      { title: 'AI 問答助手', ai: 1, tools: '大型語言模型＋SOP', flow: '新人問 → AI 答 → 唔識轉師傅', guard: '師傅抽查', steps: '入 SOP', setup: 1000, fee: 400, weeks: 2 },
-      { title: 'AI 術語練習＋考核', ai: 1, tools: 'AI 練習', flow: '新人每日練術語 → 考核', guard: '師傅', steps: '入術語表', setup: 1500, fee: 900, weeks: 2 }
+      { title: 'SOP 短片', ai: 0, tools: '手機短片', flow: '師傅影示範 → 新人自己睇', guard: '師傅', steps: '影十條片', setup: 2000, fee: 100, weeks: 1,
+        hw: [['電話腳架', 1, 200, '兩隻手做嘢都影到']], hwNote: '' },
+      { title: '自動派課、測驗同問答', ai: 1, tools: '大型語言模型＋SOP', flow: '按崗位每日派片同測驗 → 新人問就答 → 唔識轉師傅', guard: '師傅抽查', steps: '入 SOP → 每片出三題', setup: 2500, fee: 400, weeks: 2,
+        hw: [['後廚平板連防水套', 1, 1500, '手濕都睇到，唔使掂自己電話']], hwNote: '' },
+      { title: 'AI 師傅仔：睇你錯邊度，度身教', ai: 1, tools: 'AI 代理＋落單紀錄', flow: 'AI 睇新人落錯咩單 → 出針對練習 → 扮客人練術語 → 同師傅講邊樣要親手教', guard: '手勢、火候師傅親手教；過唔過試用由老闆決定', steps: '入術語表 → 連落單紀錄', setup: 2500, fee: 900, weeks: 2,
+        hw: [['練習耳機咪', 1, 600, '扮客人對答，練聽術語']], hwNote: '' }
     ] }
 ];
 var DEPT = {}; DEPTS.forEach(function (d) { DEPT[d.id] = d; });
@@ -828,6 +903,8 @@ function deployWeeks(id, from, to) {
   if (to <= from) return 0;
   return DEPT[id].levels[to - 1].weeks + Math.max(0, to - from - 1);
 }
+/* 升到嗰級新增嘅硬件總價（已包喺建置費） */
+function hwCost(L) { return (L.hw || []).reduce(function (a, x) { return a + x[1] * x[2]; }, 0); }
 
 /* ==== p_open ==== */
 /* p_open.js — 四個開局。數字係示範估算（計法見 docs/GAME_DATA.md）。
@@ -1408,7 +1485,7 @@ var SMART = {
   temp: { name: '雪櫃溫度探頭', hw: 1200, m: 0, wk: 0, kind: 'cut', flow: ['每個雪櫃一粒探頭', '溫度升過 4°C 就響電話', '老闆或者當值搬貨、叫人整', '雪櫃壞少蝕貨'], pros: ['雪櫃故障嘅損失由約 $3,000 減到約 $300'], cons: ['一年壞唔到一次，回本慢；當係買保險'] },
   pass: { name: '出餐口核對鏡頭', hw: 7500, m: 400, wk: 0, kind: 'cut', flow: ['出餐口向下鏡頭', '認碟上面係乜，對返張單', '唔啱就響，樓面望一眼先出', '少出錯餐'], pros: ['出錯餐少四成：少重做、體驗分高啲'], cons: ['睇唔到「走青」「少甜」；湯水、外賣盒冚咗就認唔到'] },
   scale: { name: '入貨智能磅', hw: 1800, m: 0, wk: 65, kind: 'cut', flow: ['收貨磅連電話', '自動對送貨單，記低短秤', '收貨嗰個人磅貨、同供應商傾', '唔使俾多錢'], pros: ['查到短秤同開錯單：食材約少 0.6%'], cons: ['每朝要有人磅貨約 10 分鐘（已計入成本）'] },
-  plug: { name: '電力監察', hw: 2400, m: 0, wk: 0, kind: 'cut', flow: ['電箱加感應夾', '搵出收舖後仲著緊嘅機', '收舖嗰個人熄返', '電費少啲'], pros: ['水電約少 3%；已經用 AI 慳電 L2 就只少約 1%'], cons: ['要有人跟住去熄，冇人理就冇用'] }
+  plug: { name: '電力監察', hw: 2400, m: 0, wk: 0, kind: 'cut', flow: ['電箱加感應夾', '搵出收舖後仲著緊嘅機', '收舖嗰個人熄返', '電費少啲'], pros: ['水電約少 3%；已經用「水電煤」L2 就只少約 1%'], cons: ['要有人跟住去熄，冇人理就冇用'] }
 };
 var SMART_ORDER = ['temp', 'pass', 'scale', 'plug'];
 /* 剩菜鏡頭三種做法。pro 參考 Orbisk 平均年費約 €7,000（聯合國糧農組織 AgriTech Observatory），折合每月約 HK$5,300 */
@@ -1563,8 +1640,8 @@ var SUPPLIER = { whole: { name: '批發商月結', mult: 1.0, ownerH: 0 }, marke
 
 /* ── 效果表（index＝級數 0–3） ── */
 var FX = {
-  ordMin: [1.0, 0.9, 0.9, 0.6], ordQrMin: 0.6, ordErr: [0.02, 0.015, 0.015, 0.013], ordQrErr: 0.006, ordVoiceErrRev: 0.005, ordReviewMin: 0.15,
-  kEff: [1, 1.04, 1.08, 1.12],
+  ordMin: [1.0, 0.9, 0.9, 0.6], ordQrMin: 0.6, ordErr: [0.02, 0.015, 0.015, 0.03], ordQrErr: 0.006, ordVoiceErrRev: 0.009 /* v0.20 語音：午市嘈，冇人覆錯得多過人手；有人覆都多過客自己掃碼 */, ordReviewMin: 0.15,
+  kEff: [1, 1.04, 1.06, 1.1] /* v0.20 只可以併未落鑊嘅同款單，慳到嘅少咗 */,
   adminMult: [1, 0.75, 0.45, 0.2],
   hygViol: [1, 0.9, 0.6, 0.45],
   msgMin: [40, 30, 15, 6], msgOwnMult: [1, 0.85, 0.3, 0.12],
@@ -1575,14 +1652,14 @@ var FX = {
   corpOrders: [0, 2, 4, 7],
   waste: [0.07, 0.064, 0.056, 0.049],
   buy: [1, 0.996, 0.987, 0.98],
-  power: [1, 0.975, 0.955, 0.935],
+  power: [1, 0.975, 0.96, 0.945] /* v0.20 爐火唔再自動控制，慳少咗 */,
   trainWeeks: [6, 5, 3.5, 2.5],
   rotaCover: [1, 1, 1.012, 1.02],
   /* 冇人工審核時 AI 出錯（每週機率、損失） */
-  aiErr: { svc: [0, 0, 0.04, 0.08], ord: [0, 0, 0.12, 0.25], stock: [0, 0, 0.06, 0.14], soc: [0, 0, 0.1, 0.12], msg: [0, 0, 0.08, 0.15], own: [0, 0, 0.08, 0.12], price: [0, 0, 0.05, 0.1], crm: [0, 0, 0.04, 0.08], corp: [0, 0, 0.05, 0.1] },
-  aiErrCost: { svc: 800, ord: 600, stock: 2500, soc: 1800, msg: 800, own: 700, price: 1500, crm: 600, corp: 2000 },
-  aiErrExp: { svc: 1, ord: 2.5, stock: 0.5, soc: 1.5, msg: 1.5, own: 1.5, price: 1, crm: 1, corp: 1 },
-  reviewH: { svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
+  aiErr: { kds: [0, 0, 0.08, 0.3], svc: [0, 0, 0.04, 0.08], ord: [0, 0, 0.12, 0.25], stock: [0, 0, 0.06, 0.14], soc: [0, 0, 0.1, 0.12], msg: [0, 0, 0.08, 0.15], own: [0, 0, 0.08, 0.12], price: [0, 0, 0.05, 0.1], crm: [0, 0, 0.04, 0.08], corp: [0, 0, 0.05, 0.1] },
+  aiErrCost: { kds: 500, svc: 800, ord: 600, stock: 2500, soc: 1800, msg: 800, own: 700, price: 1500, crm: 600, corp: 2000 },
+  aiErrExp: { kds: 1.5, svc: 1, ord: 2.5, stock: 0.5, soc: 1.5, msg: 1.5, own: 1.5, price: 1, crm: 1, corp: 1 },
+  reviewH: { kds: 0.5, svc: 0.5, ord: 0, stock: 1, soc: 1, msg: 2, own: 2, price: 0.5, crm: 0.5, corp: 0.5 } /* ord 審核喺落單時計 */
 };
 
 /* v0.17 落雨：邊日落、幾點落到幾點，由種子同日子決定（純函數，唔用引擎 rng，次序唔會變）。
@@ -1776,11 +1853,23 @@ function allocate(workers, need) {
 }
 function softServe(u, pat) { var x = u / pat; return 1 / Math.pow(1 + Math.pow(x, 6), 1 / 6); }
 
+/* 玩家請咗嘅人：下星期一開工（v0.19；以前週尾先入職，會遲多一個星期） */
+function hireStart(s) {
+  if (!s.hireQ) return;
+  var n = 0;
+  s.hireQ = s.hireQ.filter(function (h) {
+    if (!h.cv || h.at > s.week) return true;
+    var nh = hireInto(s, { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait }, false);
+    s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']); n++;
+    return false;
+  });
+  if (n) assignRest(s);
+}
 /* ── 一週 ── */
 function shopStep(s) {
   var rng = makeRng((s.seed * 7919 + s.week * 104729) >>> 0);
   var o = OPENING[s.op];
-  activatePending(s);
+  activatePending(s); hireStart(s);
   if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
   if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
@@ -2151,8 +2240,8 @@ function shopStep(s) {
   s.staff = s.staff.filter(function (p) { return !(p.quit && p.quit <= s.day + 7); });
   s.rel = (s.rel || []).filter(function (x) { return s.staff.some(function (p) { return p.id === x.a; }) && s.staff.some(function (p) { return p.id === x.b; }); });
   if (s.hireQ) s.hireQ = s.hireQ.filter(function (h) {
-    if (h.at > s.week) return true;
-    var nh = hireInto(s, h.cv ? { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait } : { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
+    if (h.cv || h.at > s.week) return true; /* 玩家請嘅人喺週頭入職（hireStart） */
+    var nh = hireInto(s, { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
     s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']);
     assignRest(s);
     return false;
@@ -2371,7 +2460,7 @@ function checkGoal(s) {
    gain = 每週平均多賺（已扣月費、人工、電費）；payback = 建置費 ÷ gain（週）。AI 有上線時間同磨合期，所以頭幾週效果細。 */
 var PAYBACK = [
   { id: 'aiOrd', short: 'AI 落單', grp: 'AI', name: 'AI 落單 L2', note: '後生客掃碼落單，長者照叫伙記', ok: function (s) { return lvOf(s, 'ord') < 2; }, cost: function (s) { return deployCost('ord', lvOf(s, 'ord'), 2); }, apply: function (s) { deployAI(s, 'ord', 2); if (s.qr === 'manual') s.qr = 'mixed'; } },
-  { id: 'aiKds', short: 'AI 出單', grp: 'AI', name: 'AI 出單排序 L2', note: '廚房按時間同菜式排單', ok: function (s) { return lvOf(s, 'kds') < 2; }, cost: function (s) { return deployCost('kds', lvOf(s, 'kds'), 2); }, apply: function (s) { deployAI(s, 'kds', 2); } },
+  { id: 'aiKds', short: 'AI 出單', grp: 'AI', name: 'AI 出單排序 L2', note: '自動排次序，只併未落鑊嘅同款單', ok: function (s) { return lvOf(s, 'kds') < 2; }, cost: function (s) { return deployCost('kds', lvOf(s, 'kds'), 2); }, apply: function (s) { deployAI(s, 'kds', 2); } },
   { id: 'aiCrm', short: 'AI 會員', grp: 'AI', name: 'AI 熟客會員 L2', note: '熟客少咗嚟就提你', ok: function (s) { return lvOf(s, 'crm') < 2; }, cost: function (s) { return deployCost('crm', lvOf(s, 'crm'), 2); }, apply: function (s) { deployAI(s, 'crm', 2); } },
   { id: 'aiBuy', short: 'AI 格價', grp: 'AI', name: 'AI 入貨格價 L2', note: '幾間供應商比價', ok: function (s) { return lvOf(s, 'buy') < 2; }, cost: function (s) { return deployCost('buy', lvOf(s, 'buy'), 2); }, apply: function (s) { deployAI(s, 'buy', 2); } },
   { id: 'glass', short: '玻璃廚房', grp: '裝修', name: '透明玻璃廚房', note: '客睇到廚房，信心值 +12', ok: function (s) { ensureSpace(s); return s.shop.kit.view === 'wall'; }, cost: function () { return KVIEW.glass.cost; }, apply: function (s) { s.shop.kit.view = 'glass'; } },
@@ -3262,7 +3351,7 @@ function buildStreet(shopW) {
   var oppG = STREET.oppG = vxGroup(root), oppUp = STREET.oppUp = vxGroup(root), farG = STREET.farG = vxGroup(root);  /* 鏡頭走到佢哋後面時會隱藏，唔會遮住自己間舖 */
   for (var k = -5; k <= 5; k++) {
     var ox = k * 6.3, nb = NEIGHBORS[(k + 13) % NEIGHBORS.length];
-    var sh = neighborShop(oppG, ox, 16.2, k === 1 ? { name: '吉舖招租', bg: '#9a9a9a', fg: '#ffffff', inside: 'empty', col: '#bdbdbd' } : k === -2 ? { name: '大快活冰室', bg: '#c4452b', fg: '#fff5d6', inside: 'noodle', col: '#f3e2c8', chain: true } : nb, 6, true, 20 + k);
+    var sh = neighborShop(oppG, ox, 16.2, k === 1 ? { name: '吉舖招租', bg: '#9a9a9a', fg: '#ffffff', inside: 'empty', col: '#bdbdbd' } : k === -2 ? { name: '好快趣冰室', bg: '#c4452b', fg: '#fff5d6', inside: 'noodle', col: '#f3e2c8', chain: true } : nb, 6, true, 20 + k);
     STREET.opp.push(sh);
     tongLau(oppUp, ox, 16.2, 6, 10, 6 + ((k * 5 + 11) % 4), FACADE[(k + 12) % FACADE.length], true);
   }
@@ -4487,7 +4576,7 @@ function panelBack() {
 var PANEL_REL = {
   'biz:today': [['staff:rota', '排班'], ['space:seat', '座位'], ['ai:over', 'AI 部署']], 'biz:week': [['fin:month', '每月經營'], ['report:pay', '回本比較']],
   'biz:seg': [['plan:promo', '宣傳同優惠'], ['biz:regs', '熟客']], 'biz:regs': [['ai:earn', 'AI 熟客會員'], ['plan:price', '價錢']], 'biz:take': [['plan:take', '外賣設定']], 'biz:flow': [['report:pay', '回本比較'], ['ai:over', 'AI 部署']],
-  'staff:list': [['staff:rota', '排班'], ['staff:hire', '請人']], 'staff:hire': [['staff:rota', '排班'], ['report:pay', '回本比較']], 'staff:rota': [['staff:hire', '請人'], ['biz:today', '每個鐘']],
+  'staff:list': [['staff:rec', '建議聘請'], ['staff:rota', '排班'], ['staff:hire', '請人']], 'staff:rec': [['staff:rota', '排班'], ['staff:hire', '請人'], ['report:pay', '回本比較']], 'staff:hire': [['staff:rec', '建議聘請'], ['staff:rota', '排班'], ['report:pay', '回本比較']], 'staff:rota': [['staff:hire', '請人'], ['biz:today', '每個鐘']],
   'fin:month': [['biz:week', '本週收支'], ['report:vs', '你同隔籬']], 'fin:cash': [['fin:loan', '貸款']], 'fin:loan': [['fin:cash', '現金流']],
   'ai:over': [['report:pay', '回本比較'], ['ai:bill', 'AI 帳單']], 'ai:adv': [['report:pay', '回本比較']], 'ai:bill': [['fin:month', '每月經營']],
   'plan:price': [['menu:card', '菜牌'], ['biz:seg', '客群']], 'plan:promo': [['biz:seg', '客群']], 'plan:supply': [['menu:sales', '銷售表']], 'plan:hours': [['staff:rota', '排班']],
@@ -4743,7 +4832,7 @@ function flowHTML(r) {
 
 /* ── 員工 ── */
 defPanel('staff', {
-  title: '員工', subs: [['list', '名單'], ['hire', '請人'], ['rota', '排班']],
+  title: '員工', subs: [['list', '名單'], ['rec', '建議聘請'], ['hire', '請人'], ['rota', '排班']],
   badge: function () { var q = G.s.staff.filter(function (p) { return p.quit; }).length; return q ? q + ' 人離職中' : ''; },
   render: function (sub) {
     var s = stShop(), r = G.view === 'ctl' ? G.cwk : G.wk;
@@ -4753,6 +4842,7 @@ defPanel('staff', {
         return '<p class="fine">辭職風險：' + (risk.length ? risk.map(function (p) { return h(p.name); }).join('、') + '（排咗喺最頂，卡上面寫咗原因）' : '暫時冇人高風險') + '</p>';
       })() +
       s.staff.slice().sort(function (a, b) { var qa = typeof quitRisk === 'function' && a.role !== 'owner' && !a.temp ? quitRisk(s, a).lv >= 2 : false, qb = typeof quitRisk === 'function' && b.role !== 'owner' && !b.temp ? quitRisk(s, b).lv >= 2 : false; return (qb ? 1 : 0) - (qa ? 1 : 0); }).map(function (p) { return staffCard(p, r); }).join('');
+    if (sub === 'rec') return typeof recHTML === 'function' ? recHTML() : '';
     if (sub === 'hire') return typeof hireHTML === 'function' ? hireHTML() : '';
     if (sub === 'rota') return typeof rotaHTML === 'function' ? rotaHTML() : '';
     return '';
@@ -4954,8 +5044,8 @@ ACT.msSort = function (b) { var k = b.dataset.v; if (MS.sort === k) MS.dir = -MS
 /* p_ai.js — AI 部署面板：總覽（三組）、節省時間、增加收入、慳成本、顧問、AI 嘅一日、AI 帳單。
    可以直接揀目標級（建置費＝中間幾級加埋）、可以降級同停用（月費即減、建置費唔退）、可以開關人工審核。 */
 var FX_TEXT = {
-  ord: function (l) { return ['每位客落單 1.0 分鐘；落錯單約 2%', '平板落單 0.9 分鐘；落錯單 1.5%', '願意掃碼嘅客 0.6 分鐘、落錯 0.6%；長者照人手', '語音落單 0.6 分鐘（連覆核）；記熟客老樣'][l]; },
-  kds: function (l) { return '廚房效率 ×' + FX.kEff[l].toFixed(2); },
+  ord: function (l) { return ['每位客落單 1.0 分鐘；落錯單約 2%', '平板落單 0.9 分鐘；落錯單 1.5%', '願意掃碼嘅客 0.6 分鐘、落錯 0.6%；長者照人手', '語音落單 ' + FX.ordMin[3] + ' 分鐘＋覆核 ' + FX.ordReviewMin + ' 分鐘；落錯 ' + (FX.ordVoiceErrRev * 100).toFixed(1) + '%（冇人覆就 ' + (FX.ordErr[3] * 100).toFixed(0) + '%）'][l]; },
+  kds: function (l) { return '廚房效率 ×' + FX.kEff[l].toFixed(2) + (l >= 2 ? '；估錯要重炒：每週約 ' + Math.round(FX.aiErr.kds[l] * 30) + '% 機會（冇審核 ' + Math.round(FX.aiErr.kds[l] * 100) + '%）' : ''); },
   rota: function (l) { return '排更行政 ×' + FX.adminMult[l] + (l >= 2 ? '；繁忙時段人手 +' + Math.round((FX.rotaCover[l] - 1) * 100) + '%' : '') + (l >= 3 ? '；辭職預警' : ''); },
   stock: function (l) { return '入貨盤點行政 ×' + FX.adminMult[l]; },
   acct: function (l) { return '做數行政 ×' + FX.adminMult[l]; },
@@ -4983,10 +5073,10 @@ var FX_SHORT = {
 };
 /* 對客人嘅效果（每個崗位每級） */
 var CUST_FX = {
-  ord: ['等落單', '少少快啲', '掃碼唔使等伙記；長者照舊叫人', '長者講一句就得；記得老樣'], kds: ['出餐等候', '出餐快少少', '同款併炒，午市快啲', '預先備料，講得出幾耐有得食'],
+  ord: ['等落單', '少少快啲', '掃碼唔使等伙記；長者照舊叫人', '長者講一句就得；記得老樣'], kds: ['出餐等候', '出餐快少少', '未落鑊嘅同款一齊炒，午市快啲', '講得出幾耐有得食；偶然認錯要重炒'],
   msg: ['電話成日冇人聽', '營業時間自動覆', '訊息即覆、負評有草稿', '電話都有 AI 接'], own: ['打電話叫外賣', 'WhatsApp 睇餐牌', 'WhatsApp 即落單即俾錢', '熟客講老樣就得'],
-  crm: ['熟客走咗先知', '印仔卡', '少咗嚟會亮黃燈', '紅燈即刻送優惠'], soc: ['冇人知你', '偶然有帖', '每日餐牌圖', '短片＋小紅書版'], svc: ['遊客睇唔明餐牌；要企喺門口等位', '有普通話英文餐牌，術語有圖', '取號之後去行吓，到位 WhatsApp 叫', '樓面記得你少甜走蔥'],
-  price: ['下午茶固定', '固定下午茶餐', '淡時優惠', '落雨外賣優惠'], hyg: ['紙本紀錄', '紙本紀錄', '雪櫃壞即知', '巡查文件一鍵出']
+  crm: ['熟客走咗先知', '報電話就儲到印', '少咗嚟會亮黃燈', '按你口味送優惠，唔會亂傳'], soc: ['冇人知你', '偶然有帖', '每日餐牌圖', '短片＋小紅書版'], svc: ['遊客睇唔明餐牌；要企喺門口等位', '有普通話英文餐牌，術語有圖', '取號之後去行吓，到位 WhatsApp 叫', '樓面記得你少甜走蔥；趕時間就唔推銷'],
+  price: ['下午茶固定', '固定下午茶餐', '淡時優惠', '落雨外賣優惠'], hyg: ['紙本紀錄', '電子紀錄', '雪櫃壞即知', '分到冇閂門定壞機，即刻叫人整']
 };
 function lvPips(l) { return '<span class="pips">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= l ? 'on' : '') + '"></i>'; }).join('') + '</span>'; }
 function pendOf(s, id) { return s.pending.filter(function (p) { return p.id === id; })[0]; }
@@ -4996,8 +5086,10 @@ defPanel('ai', {
   render: function (sub) {
     var s = G.s;
     if (sub === 'over') {
+      var hwOn = PANEL.aiOver === 'hw', tog = '<div class="chips ovtog"><button class="chip' + (hwOn ? '' : ' on') + '" data-act="aiOver" data-v="up">升級一覽</button><button class="chip' + (hwOn ? ' on' : '') + '" data-act="aiOver" data-v="hw">硬件配合：每項要加乜</button>';
+      if (hwOn) return tog + '</div>' + lvLegend() + hwHTML(s);
       var fee = 0; DEPTS.forEach(function (d) { var l = lvOf(s, d.id); if (l) fee += d.levels[l - 1].fee; });
-      return '<p class="ovhead" title="撳崗位名睇 L1／L2／L3 並排比較；可以直接跳級，建置費＝中間幾級加埋，每跳一級多一週部署">現金 <b>' + $m(cashNow('me')) + '</b>・用緊 <b>' + DEPTS.filter(function (d) { return lvOf(s, d.id); }).length + '／' + DEPTS.length + '</b> 個崗位・AI 月費 <b>' + $m(fee * (s.aiFeeMult || 1)) + '</b>・部署中 <b>' + s.pending.length + '</b></p>' +
+      return tog + '<p class="ovhead" title="撳崗位名睇 L1／L2／L3 並排比較；可以直接跳級，建置費＝中間幾級加埋，每跳一級多一週部署">現金 <b>' + $m(cashNow('me')) + '</b>・用緊 <b>' + DEPTS.filter(function (d) { return lvOf(s, d.id); }).length + '／' + DEPTS.length + '</b> 個崗位・AI 月費 <b>' + $m(fee * (s.aiFeeMult || 1)) + '</b>・部署中 <b>' + s.pending.length + '</b></p></div><p class="fine ovleg">L1 數位化（多數茶記已有）・L2 自動化（跟規則行）・L3 Agentic（AI 自己決定下一步）</p>' +
         '<div class="ovgrid">' + [['time'], ['earn', 'cut']].map(function (col) { return '<div class="ovcol">' + col.map(function (k) {
           return '<div class="card grp"><div class="row"><b>' + KIND_NAME[k] + '</b><span class="fine">' + grpLine(k) + '</span></div>' +
             DEPTS.filter(function (d) { return d.kind === k; }).map(function (d) { return overRow(s, d); }).join('') + '</div>';
@@ -5014,6 +5106,32 @@ defPanel('ai', {
     return '';
   }
 });
+/* 三級定義 */
+function lvLegend() {
+  return '<div class="lvleg">' + [1, 2, 3].map(function (i) { return '<div><b>L' + i + ' ' + LV_INFO[i].name + '</b><span>' + h(LV_INFO[i].text) + '</span></div>'; }).join('') + '</div>';
+}
+function hwLine(L) { return L.hw.length ? L.hw.map(function (x) { return x[0] + (x[1] > 1 ? ' ×' + x[1] : ''); }).join('、') : '唔使（' + L.hwNote + '）'; }
+/* 總覽：每個崗位每一級要新增咩硬件、幾錢、點解要 */
+function hwHTML(s) {
+  return '<div class="card hwt"><b>硬件配合：每個項目要加啲乜</b><p class="fine">硬件錢已經包喺建置費入面，跳級就要將中間幾級嘅硬件一齊買。價錢係示範估算，未計送貨同保養。「空間 › 智能設備」嗰幾件係另外買，唔會抵扣。</p>' +
+    ['time', 'earn', 'cut'].map(function (k) {
+      return '<h4>' + KIND_NAME[k] + '</h4>' + DEPTS.filter(function (d) { return d.kind === k; }).map(function (d) {
+        var l = lvOf(s, d.id);
+        return '<div class="hwr"><button class="lnk" data-act="aiOpen" data-v="' + d.id + '"><b>' + d.seal + '</b> ' + d.name + '</button>' + d.levels.map(function (L, i) {
+          var c = hwCost(L);
+          return '<div class="hwc' + (i < l ? ' has' : '') + '"><span class="hwh"><b>L' + (i + 1) + ' ' + LV_INFO[i + 1].name + '</b><span class="num">' + (i < l ? '已有' : c ? $m(c) : '$0') + '</span></span>' +
+            (L.hw.length ? L.hw.map(function (x) { return '<span class="hwi"><b>' + h(x[0]) + (x[1] > 1 ? ' ×' + x[1] : '') + '</b>　' + $m(x[1] * x[2]) + '<i>' + h(x[3]) + '</i></span>'; }).join('') : '<span class="hwi"><b>唔使加</b><i>' + h(L.hwNote) + '</i></span>') + '</div>';
+        }).join('') + '</div>';
+      }).join('');
+    }).join('') + '</div>';
+}
+/* 出單排序：邊張單可以一齊炒 */
+function mergeHTML() {
+  return '<div class="card mrg"><b>同款單幾時先可以一齊炒</b><p class="fine">例：A 單、C 單、D 單都係干炒牛河。</p>' +
+    [['A 單已經落鑊，C 單先到', '唔併。C 單另開一鑊，唔係就會有啲過熟、有啲未熟。'], ['C 單、D 單都未落鑊', '可以排埋一鑊，但唔可以超過嗰隻鑊嘅份數上限。'], ['D 單有特別要求（例如走蔥、少油）', '分開炒，或者由師傅決定。']].map(function (x) { return '<div class="erow"><span>' + x[0] + '</span><span>' + x[1] + '</span></div>'; }).join('') +
+    '<p class="fine"><b>系統點知 A 單落咗鑊？</b></p>' +
+    [1, 2, 3].map(function (i) { var L = DEPT.kds.levels[i - 1]; return '<div class="erow"><span>L' + i + ' ' + LV_INFO[i].name + '</span><span>' + ['唔知，靠師傅自己記', '師傅落鑊撳「開始」；唔記得撳就會估錯', '爐頭鏡頭自己睇；有油煙、蒸氣、撞色就會認錯，冇把握會問師傅'][i - 1] + '<br><i>硬件 ' + $m(hwCost(L)) + '・月費 ' + $m(L.fee) + '・每週重炒機會約 ' + Math.round(FX.aiErr.kds[i] * 30) + '%（冇審核 ' + Math.round(FX.aiErr.kds[i] * 100) + '%）</i></span></div>'; }).join('') + '</div>';
+}
 function grpLine(k) {
   var l = G.wk && G.wk.led; if (!l) return '';
   if (k === 'time') return '每週慳約 ' + Math.round(l.timeH) + ' 個鐘（唔係現金）';
@@ -5027,7 +5145,7 @@ function overRow(s, d) {
   var c = deployCost(d.id, l, nx);
   return '<div class="orow"><button class="lnk" data-act="aiOpen" data-v="' + d.id + '"><b>' + d.seal + '</b> ' + d.name + '</button>' + lvPips(l) +
     (l < 3 && !p ? '<button class="mini" data-act="aiDeploy" data-v="' + d.id + ':' + nx + '">升 L' + nx + (c ? ' · ' + $m(c) : '（免建置）') + '</button>' : '<span class="st">' + st + '</span>') +
-    '<span class="eff" title="' + h(l < 3 ? FX_TEXT[d.id](l) + ' → ' + FX_TEXT[d.id](nx) : FX_TEXT[d.id](3)) + '">' + (p ? '<span class="mbar sm"><b class="y" style="width:' + Math.round(prog * 100) + '%"></b></span>' : '<i>' + st + '</i>・') + (l < 3 ? '升下一級：' + FX_SHORT[d.id](l) + ' → ' + FX_SHORT[d.id](nx) : '最高級：' + FX_SHORT[d.id](3)) + '</span></div>';
+    '<span class="eff" title="' + h(l < 3 ? FX_TEXT[d.id](l) + ' → ' + FX_TEXT[d.id](nx) : FX_TEXT[d.id](3)) + '">' + (p ? '<span class="mbar sm"><b class="y" style="width:' + Math.round(prog * 100) + '%"></b></span>' : '<i>' + st + '</i>・') + (l < 3 ? '升下一級：' + FX_SHORT[d.id](l) + ' → ' + FX_SHORT[d.id](nx) + '・硬件 ' + (hwCost(d.levels[l]) ? $m(hwCost(d.levels[l])) : '唔使加') : '最高級：' + FX_SHORT[d.id](3)) + '</span>' + '</div>';
 }
 function roleHTML(s, d) {
   var l = lvOf(s, d.id), p = pendOf(s, d.id);
@@ -5041,14 +5159,14 @@ function roleHTML(s, d) {
   var cols = '<div class="lv3">' + d.levels.map(function (L, i) {
     var lv = i + 1, cost = lv > l ? deployCost(d.id, l, lv) : 0, wks = lv > l ? deployWeeks(d.id, l, lv) : 0, cur = lv === l;
     var can = !p && lv > l && G.s.cash >= cost, why = p ? '部署緊其他級' : lv <= l ? '' : G.s.cash < cost ? '現金唔夠：要 ' + $m(cost) + '，得 ' + $m(G.s.cash) : '';
-    return '<div class="lvc' + (cur ? ' cur' : '') + '"><div class="lvh"><b>L' + lv + '</b>' + (L.ai ? '<span class="tag2">AI</span>' : '<span class="tag2">工具</span>') + (cur ? '<span class="tag2 gold">而家</span>' : '') + '</div>' +
+    return '<div class="lvc' + (cur ? ' cur' : '') + '"><div class="lvh"><b>L' + lv + '</b>' + '<span class="tag2">' + LV_INFO[lv].name + '</span>' + (cur ? '<span class="tag2 gold">而家</span>' : '') + '</div>' +
       '<b class="lt">' + h(L.title) + '</b><p class="fine"><b>工具：</b>' + h(L.tools) + '</p><p class="fine"><b>流程：</b>' + h(L.flow) + '</p><p class="fine"><b>人工把關：</b>' + h(L.guard) + '</p><p class="fine"><b>照住做：</b>' + h(L.steps) + '</p>' +
-      '<p class="fine">建置 ' + $m(L.setup) + '・月費 ' + $m(L.fee) + '・' + L.weeks + ' 週</p><p class="fine eff2">' + h(FX_TEXT[d.id](lv)) + '</p>' +
+      '<p class="fine"><b>新增硬件：</b>' + h(hwLine(L)) + '</p><p class="fine">建置 ' + $m(L.setup) + (hwCost(L) ? '（硬件 ' + $m(hwCost(L)) + '）' : '') + '・月費 ' + $m(L.fee) + '・' + L.weeks + ' 週</p><p class="fine eff2">' + h(FX_TEXT[d.id](lv)) + '</p>' +
       (lv > l ? '<button class="btn sm' + (can ? ' pri' : '') + '" data-act="aiDeploy" data-v="' + d.id + ':' + lv + '"' + (can ? '' : ' disabled title="' + h(why) + '"') + '>用 L' + lv + ' · ' + $m(cost) + ' · ' + wks + ' 週</button>' + (why && !can ? '<p class="fine warn">' + h(why) + '</p>' : '') : '') + '</div>';
   }).join('') + '</div>';
   var cx = CUST_FX[d.id];
   var eff = '<div class="card"><b>效果比較</b>' + [0, 1, 2, 3].map(function (i) { return '<div class="erow' + (i === l ? ' cur' : '') + '"><span>' + (i ? 'L' + i : '冇 AI') + '</span><span>' + h(FX_TEXT[d.id](i)) + (cx ? '<br><i>客人：' + h(cx[i]) + '</i>' : '') + '</span></div>'; }).join('') + beforeAfter(s, d) + '</div>';
-  return head + cols + eff;
+  return head + cols + (d.id === 'kds' ? mergeHTML() : '') + eff;
 }
 /* 部署前 4 週 → 最近 4 週（實際）；唔可以全部歸因於 AI */
 function beforeAfter(s, d) {
@@ -5059,6 +5177,7 @@ function beforeAfter(s, d) {
   return '<p class="fine"><b>部署前 4 週 → 最近 4 週（實際）</b></p>' + rows.map(function (r) { return '<div class="erow"><span>' + r[0] + '</span><span class="num">' + av(bef, r[1]).toFixed(r[2]) + ' → ' + av(aft, r[1]).toFixed(r[2]) + '</span></div>'; }).join('') + '<p class="fine">呢啲變化唔可以全部歸因於 AI：同期仲有季節、對手、員工變動。</p>';
 }
 ACT.aiOpen = function (b) { var d = DEPT[b.dataset.v]; PANEL.aiFocus = d.id; openPanel('ai', d.kind); };
+ACT.aiOver = function (b) { PANEL.aiOver = b.dataset.v; renderPanel(true); };
 ACT.aiFocus = function (b) { PANEL.aiFocus = b.dataset.v; renderPanel(true); };
 ACT.aiReview = function (b) { var id = b.dataset.v; G.s.review[id] = !G.s.review[id]; logMsg('AI', DEPT[id].name + (G.s.review[id] ? ' 開咗人工審核' : ' 關咗人工審核（慳時間，但較易出錯）'), 'ai'); renderPanel(true); };
 ACT.aiCancel = function (b) { cancelDeploy(G.s, b.dataset.v); logMsg('AI', '取消部署：' + DEPT[b.dataset.v].name + '（建置費唔退）', 'ai'); renderPanel(true); };
@@ -5078,10 +5197,10 @@ function doDeploy(id, to) {
 /* 部署前提醒後果：錢、值唔值（試算）、員工、客人、風險、要人做咩 */
 var AI_HIT = { ord: ['floor', 'cashier', 'captain'], kds: ['cook'], msg: ['cashier'], rota: ['captain'], svc: ['floor', 'captain'], own: ['cashier'], stock: [], train: [] };
 var AI_RISK = {
-  ord: '長者唔肯掃碼：要揀「後生客掃碼、長者照人手」；AI 有時好有信心咁讀錯單', kds: '師傅唔跟次序就冇用；系統壞咗要識轉返人手', rota: '排錯法定假日補假會被投訴；最後要老闆批',
-  stock: 'L3 自動落貨冇人批，可能一次落多咗貨', acct: '帳目要會計師年結覆核', hyg: '感應器只係提醒，清潔仍然要人做', msg: '負評回覆要人批，唔係會越回越嬲',
+  ord: '長者唔肯掃碼：要揀「後生客掃碼、長者照人手」；午市嘈，語音會聽錯，冇人覆錯得多過人手', kds: '已經落鑊嘅單唔可以再併。L2 靠師傅撳「開始」，唔記得撳就會估錯；L3 鏡頭有油煙蒸氣會認錯，要重炒。成本同出錯都高過 L2', rota: '排錯法定假日補假會被投訴；放假時間成日被 AI 搵返工，員工會反感',
+  stock: 'L3 自動落貨冇人批，可能一次落多咗貨', acct: '帳目要會計師年結覆核', hyg: '感應器只係提醒，清潔同搬貨仍然要人做', msg: '負評回覆要人批，唔係會越回越嬲',
   own: '要有人宣傳先有單；冇付款嘅單要人覆', crm: '熟客資料要客人同意；有人會問「點解你有我電話」', soc: '餐牌圖價錢出錯要照價賣', svc: '推介太多客會嫌煩；長者唔好推',
-  price: '減得太多熟客會等優惠先嚟', corp: '大單交唔切會失信', waste: '預製量要師傅睇過', buy: '轉平價供應商要試貨', power: '雪櫃唔可以關', train: '有請新人先有用'
+  price: '減得太多熟客會等優惠先嚟；價錢改得密，客會覺得唔公道', corp: '大單交唔切會失信', waste: '預製量要師傅睇過；鏡頭會認錯撈埋一齊嘅廚餘', buy: '轉平價供應商要試貨', power: '雪櫃唔可以關；爐火一定要人開人熄', train: '有請新人先有用'
 };
 function aiTrial(id, from, to) {
   var s = G.s, base = cloneJ(s); base.cf = false; base.log = []; base.hist = base.hist.slice(-4);
@@ -5098,10 +5217,11 @@ function aiConfirm(id, from, to) {
   var like = ppl.filter(function (p) { return p.trait && /識 WhatsApp|大學生|想學嘢/.test(p.trait.join('')); }).map(function (p) { return p.name; });
   var old = ppl.filter(function (p) { return p.trait && /唔識電腦|想退休/.test(p.trait.join('')); }).map(function (p) { return p.name; });
   var err = FX.aiErr[id] ? FX.aiErr[id][to] : 0;
-  var bad = tr.d26 < 0;
+  var bad = tr.d26 < 0, hwNew = d.levels.slice(from, to), hwAll = hwNew.reduce(function (a, L) { return a + hwCost(L); }, 0);
   var html = '<p class="story">' + h(d.name) + ' L' + to + '：' + h(Lv.title) + '</p>' +
-    '<div class="chs"><div class="ch"><b>錢</b><span>建置 ' + $m(cost) + '・月費 ' + $m(feeNow) + ' → ' + $m(Lv.fee) + '・' + wks + ' 週後上線；頭 4 週磨合期，效果由一半慢慢升</span></div>' +
+    '<div class="chs"><div class="ch"><b>錢</b><span>建置 ' + $m(cost) + (hwAll ? '（硬件 ' + $m(hwAll) + '）' : '') + '・月費 ' + $m(feeNow) + ' → ' + $m(Lv.fee) + '・' + wks + ' 週後上線；頭 4 週磨合期，效果由一半慢慢升</span></div>' +
     '<div class="ch' + (bad ? ' badc' : '') + '"><b>值唔值（用你間舖而家嘅狀態試算，已扣建置費）</b><span class="' + (tr.d12 < 0 ? 'con' : 'pro') + '">12 週：' + $m(tr.d12, true) + '</span><span class="' + (tr.d26 < 0 ? 'con' : 'pro') + '">26 週：' + $m(tr.d26, true) + '</span>' + (bad ? '<span class="con">按你而家嘅規模，呢級未必抵；可以先上低一級，或者等生意多啲先升。</span>' : '') + '</div>' +
+    '<div class="ch"><b>要加嘅硬件</b><span>' + h(hwAll ? hwNew.filter(function (L) { return L.hw.length; }).map(hwLine).join('、') : '唔使加') + '</span></div>' +
     '<div class="ch"><b>員工</b><span>' + (ppl.length ? '受影響：' + h(ppl.map(function (p) { return p.name; }).join('、')) : '冇人工作直接被取代') + '</span>' + (worry.length ? '<span class="con">' + h(worry.join('、')) + ' 怕 AI：士氣會跌，可能問你「係咪要炒人」</span>' : '') + (old.length ? '<span class="con">' + h(old.join('、')) + ' 未必識用：要安排教</span>' : '') + (like.length ? '<span class="pro">' + h(like.join('、')) + ' 鍾意新嘢，可以教其他人</span>' : '') + '</div>' +
     '<div class="ch"><b>客人</b><span>' + h((CUST_FX[id] || [])[to] || d.effect) + '</span></div>' +
     '<div class="ch"><b>風險同要人做嘅嘢</b><span>' + h(AI_RISK[id] || '') + '</span><span>人工把關：' + h(Lv.guard) + '</span>' + (err ? '<span class="con">冇人工審核：每週約 ' + Math.round(err * 100) + '% 機會出錯（有審核約 ' + Math.round(err * 30) + '%），每次賠約 ' + $m(FX.aiErrCost[id]) + '</span>' : '') + '</div></div>';
@@ -5163,7 +5283,7 @@ function aiDayHTML() {
   if (L.ord >= 2 && bf) items.push([o.from * 60 + 45, '落', 'L' + L.ord, '早餐 QR 落單 ' + Math.round(bf.s * 0.35) + ' 張；「同上次一樣」' + Math.round(R(2) * 3 + 1) + ' 張轉人覆', '長者照舊叫伙記落單']);
   if (L.msg >= 2) items.push([10.5 * 60, '覆', 'L' + L.msg, '覆咗 ' + Math.round(R(3) * 12 + 6) + ' 個訊息（訂位、營業時間、外賣）', '一個負評出咗草稿，等老闆批']);
   if (L.own >= 2 && lu) items.push([11.8 * 60, '外', 'L' + L.own, '自家 WhatsApp 外賣收咗 ' + Math.round(lu.own) + ' 單，全部已俾錢', '冇付款嗰張轉人手覆']);
-  if (L.kds >= 2 && lu) items.push([12.6 * 60, '廚', 'L' + L.kds, '午市 ' + Math.round(lu.s) + ' 張單按爐頭排次序，併咗 ' + Math.round(lu.s * 0.12) + ' 次同款', '師傅拖咗兩張急單上前']);
+  if (L.kds >= 2 && lu) items.push([12.6 * 60, '廚', 'L' + L.kds, '午市 ' + Math.round(lu.s) + ' 張單按爐頭排次序，未落鑊嘅同款併咗 ' + Math.round(lu.s * 0.06) + ' 次', L.kds >= 3 ? '鏡頭有 ' + Math.round(R(8) * 2 + 1) + ' 次睇唔清，問咗師傅' : '師傅拖咗兩張急單上前；已落鑊嘅單冇郁']);
   if (L.ord >= 3 && lu) items.push([12.9 * 60, '落', 'L3', '語音落單 ' + Math.round(lu.s * 0.4) + ' 張；有 ' + Math.round(R(4) * 2 + 1) + ' 張讀返確認時改咗', '樓面撳確認先出單']);
   if (L.price >= 2) items.push([14.6 * 60, '價', 'L' + L.price, '下午茶淡，推咗「凍飲 +$2」優惠', '老闆設咗最低價']);
   if (L.crm >= 2) items.push([15.2 * 60, '會', 'L' + L.crm, '有 ' + Math.round(R(5) * 4 + 1) + ' 位熟客兩星期冇嚟，亮咗黃燈', L.crm >= 3 ? '已自動送優惠（有上限）' : '老闆決定送唔送優惠']);
@@ -5310,7 +5430,7 @@ var EVENTS = [
     ] },
   { id: 'rivalCut', cd: 20, w: 1, title: '連鎖冰室減價',
     when: function (s) { return s.week > 4; },
-    vars: ['對面「大快活冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
+    vars: ['對面「好快趣冰室」推早餐 $28。', '連鎖冰室開咗手機 App，第一單半價。', '連鎖冰室挖角：問你個廚師有冇興趣過去。'],
     ai: '「時段定價」L2 會建議淡時優惠，唔使全日減價。',
     choices: [
       { label: '跟減早餐 $3', pro: '保住早餐客', con: '早餐平均消費跌', fn: function (s) { s.shop.price.bf -= 3; return '早餐平均消費 −$3'; } },
@@ -5768,11 +5888,13 @@ ACT.hireRefresh = function () {
   G.cvRef[key] = (G.cvRef[key] || 0) + 1; delete G.cvs[key];
   logMsg('員工', '加推招聘廣告：' + HIRE_ROLES[u.role].name + (u.type === 'pt' ? '兼職' : '全職') + '，$' + REFRESH_COST, 'staff'); sfx('click'); renderPanel(true);
 };
-ACT.hire = function (b) {
-  var c = cvs()[+b.dataset.v]; if (!c || c.taken) return; c.taken = true;
+ACT.hire = function (b) { hireCv(cvs()[+b.dataset.v]); };
+/* 請人（「請人」同「建議聘請」共用） */
+function hireCv(c) {
+  if (!c || c.taken) return; c.taken = true;
   G.s.hireQ = (G.s.hireQ || []).concat([{ role: c.role, wage: c.wage, hourly: c.hourly, from: c.from, to: c.to, days: c.days, at: G.s.week, cv: c }]);
   logMsg('員工', '請咗 ' + c.name + '（' + HIRE_ROLES[c.role].name + (c.type === 'pt' ? '兼職' : '') + '），下星期返工', 'staff', true); renderPanel(true);
-};
+}
 /* 培訓現有員工兼任其他崗位（同員工卡「培訓」一樣，呢度一眼睇晒） */
 function trainHTML(s) {
   var rows = s.staff.filter(function (p) { return p.role !== 'owner' && !p.temp && !(p.quit && p.quit <= s.day + 7); }).map(function (p) {
@@ -6314,13 +6436,13 @@ function regsHTML() {
   var cards = G.named.list.map(function (c, i) {
     var today = (G.wk && G.wk.day0 || 0) + (G.d || 0), days = c.last ? today - c.last : null, L = light[c.st];
     var seen = c.st === 'gone' ? '已經 ' + (s.week - c.gone) + ' 個星期冇嚟' : days == null ? '今個星期未見過' : days <= 0 ? '今日嚟過' : days + ' 日前嚟過';
-    var why = c.bad ? (ai >= 1 ? 'AI 記低：' + c.why + (c.said ? '，佢講過「' + c.said + '」' : '') : '唔知點解少咗嚟（同佢傾兩句先知；AI 熟客會員會記低原因）') : '';
+    var why = c.bad ? (ai >= 1 ? (ai >= 2 ? '系統記低：' : '樓面記低：') + c.why + (c.said ? '，佢講過「' + c.said + '」' : '') : '唔知點解少咗嚟（同佢傾兩句先知；有熟客會員就會記低原因）') : '';
     var acts = c.st === 'gone' ? (c.called ? '<span class="fine">打過電話，佢去開第二間</span>' : ai >= 2 ? '<button class="btn sm" data-act="regCall" data-v="' + i + '">打電話問候（AI 有電話）</button>' : '<span class="fine">走咗就好難搵返；AI 熟客會員 L2 有電話可以問候</span>') :
       c.bad ? '<button class="btn sm" data-act="regTalk" data-v="' + i + '">同佢傾兩句（老闆半個鐘）</button><button class="btn sm" data-act="regTreat" data-v="' + i + '">送杯奶茶（$20）</button>' : '';
     return '<div class="card regc st-' + c.st + '"><div class="row"><span class="dot ' + c.st + '" aria-hidden="true"></span><b>' + h(c.name) + '</b><span class="fine">' + (SEGS.filter(function (g) { return g.id === c.seg; })[0] || {}).name + '・' + h(c.habit) + '</span><span class="lt">' + L[1] + '</span></div>' +
       '<p class="fine">通常一星期嚟 ' + c.freq + ' 次；' + seen + '。最介意：' + REG_CARE[c.care] + '；忍耐 ' + (c.chances - c.bad) + '／' + c.chances + ' 次。</p>' + (why ? '<p class="fine">' + h(why) + '</p>' : '') + (acts ? '<div class="row">' + acts + '</div>' : '') + '</div>';
   }).join('');
-  return '<p class="fine">呢幾個係你熟客入面嘅代表（每個代表大約 25 個同類熟客嘅情況）。熟客受咗兩三次氣就唔再嚟；冇事幾個星期會慢慢消氣。' + (ai ? '' : '而家冇 AI 熟客會員，只見到佢哋幾耐冇嚟，唔知原因。') + '</p>' + cards +
+  return '<p class="fine">呢幾個係你熟客入面嘅代表（每個代表大約 25 個同類熟客嘅情況）。熟客受咗兩三次氣就唔再嚟；冇事幾個星期會慢慢消氣。' + (ai ? '' : '而家冇熟客會員紀錄，只見到佢哋幾耐冇嚟，唔知原因。') + '</p>' + cards +
     '<p class="fine">參考：茶記老闆話「熟客都係畀 2、3 次機會你」；亦有老闆話熟客由星期一至五都嚟，變成一星期得一日。數字係示範估算。</p>';
 }
 ACT.regTalk = function (b) {
@@ -6353,7 +6475,7 @@ var DEMO_STEPS = [
   { cap: '「生意 › 今日」逐個鐘睇：午市翻枱最快，但走客都最多。問題唔係冇客，係接唔切。', run: function () { openPanel('biz', 'today'); } },
   { cap: '做完一個星期，左上角顧問用一句話講：邊個時段、邊個崗位做唔切，走咗幾多客，大約幾多錢。', run: function () { closePanel(); demoWeeks(1); demoGo(12.5 * 60); camReset(); } },
   { cap: '「報告 › 回本比較」：同一個開局，每個做法各自試 12 個星期，計建置費、每週多賺、幾耐回本。加人同請替更唔一定抵。', run: function () { openPanel('report', 'pay'); } },
-  { cap: '揀回本最快嗰個：「落單」L2，後生客掃碼，長者照舊叫伙記；再加「出單排序」L2 幫廚房排次序。', run: function () { var s = G.s; deployAI(s, 'ord', 2); deployAI(s, 'kds', 2); s.qr = 'mixed'; openPanel('ai', 'over'); } },
+  { cap: '揀回本最快嗰個：「落單」L2，後生客掃碼，長者照舊叫伙記；再加「出單排序」L2 排次序，未落鑊嘅同款單先一齊炒。', run: function () { var s = G.s; deployAI(s, 'ord', 2); deployAI(s, 'kds', 2); s.qr = 'mixed'; openPanel('ai', 'over'); } },
   { cap: '快進四週：AI 要兩三週部署，上線頭四週係磨合期，效率由一半慢慢升到足額。', run: function () { closePanel(); demoWeeks(5); demoGo(12.5 * 60); } },
   { cap: '午市再睇：排隊少咗、走客少咗。慳出嚟嘅時間變成「做得切」，先至係錢。', run: function () { openPanel('biz', 'today'); } },
   { cap: '對面開咗兩餸飯，$35 起。「生意 › 熟客」：每個名代表一班街坊。熟客通常畀兩三次機會，之後慢慢少咗嚟，唔會講點解。', run: function () { var s = G.s; s.twoDishWeek = s.week; s.twoDish = true; if (W3.ready && typeof openTwoDish === 'function') openTwoDish(); closePanel(); demoWeeks(2); openPanel('biz', 'regs'); } },
@@ -6400,7 +6522,7 @@ var EN_DICT = {
   '生意': 'Business', 'AI 部署': 'AI', '員工': 'Staff', '財務': 'Finance', '經營策略': 'Strategy', '日誌': 'Log', '報告': 'Reports', '設定': 'Settings',
   '現金': 'Cash', '今日客人': "Today's customers", '口碑': 'Reputation', '人手': 'Staff on duty', '本月盈虧（預計）': 'This month (est.)', '而家返緊工': 'working now', '按本月已過週數推算': 'projected from weeks so far',
   '暫停': 'Pause', '目標': 'Goal', '本週工時': 'Hours this week', '樓上：': 'Upstairs: ', '自動': 'Auto', '顯示': 'Show', '半透明': 'See-through', '收起': 'Hide', '建築外觀': 'Building view', '重設視角': 'Reset camera',
-  '總覽': 'Overview', '節省時間': 'Save time', '增加收入': 'Earn more', '慳成本': 'Cut costs', '顧問': 'Advisor', 'AI 嘅一日': "AI's day", 'AI 帳單': 'AI bill',
+  '總覽': 'Overview', '數位化': 'Digitised', '自動化': 'Automated', '節省時間': 'Save time', '增加收入': 'Earn more', '慳成本': 'Cut costs', '顧問': 'Advisor', 'AI 嘅一日': "AI's day", 'AI 帳單': 'AI bill',
   '今日': 'Today', '本週': 'This week', '熟客': 'Regulars', '外賣': 'Takeaway', '收入線': 'Revenue lines', '名單': 'Roster', '請人': 'Hire', '排班': 'Schedule', '每月經營': 'Monthly', '現金流': 'Cash flow', '貸款': 'Loans',
   '全部': 'All', '日結': 'Daily', '事件': 'Events', '你同隔籬': 'You vs next door', '年結': 'Year review', '落單': 'Ordering', '營業時間': 'Hours', '價錢': 'Prices', '入貨': 'Supplies', '自動做法': 'Auto-decisions', '宣傳': 'Promotion',
   '繼續': 'Continue', '開舖': 'Open shop', '開始': 'Start', '示範模式': 'Demo', '沙盒模擬器': 'Sandbox', '返主選單': 'Main menu', '繼續上次': 'Continue', '語言': 'Language', '背景音樂': 'Music', '音效': 'Sound effects', '開': 'On',
@@ -7511,7 +7633,7 @@ function orderSteps(s) {
   function who(lv, ai3) { return lv <= 0 ? ['人做', 'h'] : lv === 1 ? ['人＋工具', 'h'] : ai3 && lv >= 3 ? ['AI 做、人覆核', 'a'] : ['人＋AI', 'a']; }
   var dine = [
     { t: '落單', now: ordNow, base: FX.ordMin[0], w: voice ? ['AI 做、人覆核', 'a'] : qr ? ['客自己掃碼、人覆核', 'a'] : who(ordLv), dept: 'ord', note: voice ? '語音落單：樓面只聽一次覆核' : qr ? '約一半客自己掃碼（長者照人手）' : '' },
-    { t: '廚房煮', now: kNow, base: sl.kMin, w: who(kdsLv), dept: 'kds', note: kdsLv ? '廚房出單屏排次序，少咗叫錯同等' : '' },
+    { t: '廚房煮', now: kNow, base: sl.kMin, w: who(kdsLv), dept: 'kds', note: kdsLv ? kdsLv >= 3 ? '鏡頭睇住邊隻鑊用緊，只郁未落鑊嘅單' : kdsLv === 2 ? '未落鑊嘅同款單先一齊炒' : '單入屏，師傅自己排' : '' },
     { t: '水吧沖飲品', now: sl.bMin * 0.72, base: sl.bMin * 0.72, w: ['人做', 'h'], note: '撞茶手勢 AI 做唔到' },
     { t: '上菜', now: 0.85, base: 0.85, w: ['人做', 'h'] },
     { t: '埋單', now: 0.3, base: 0.3, w: ['人做', 'h'] },
@@ -7949,6 +8071,175 @@ onWeekStart = function () {
   var un = rows.filter(function (x) { return x.R.flag && !x.act; });
   if (un.length) logMsg('設備', '剩菜報告出咗：' + un.length + ' 款剩得多，最多係' + un[0].m.name + '（平均剩 ' + Math.round(un[0].R.left * 100) + '%）', 'sys');
 };
+
+/* ==== p_hirerec ==== */
+/* p_hirerec.js — v0.19 員工 › 建議聘請：用而家間舖嘅狀態，逐個應徵者試行，同「唔請人」比較，講邊個值得請同點解。
+   · 只用玩家睇得到嘅資料（崗位、人工、返工時間、面試印象）；真正技術同另一樣特質唔可以用，亦唔可以喺介面透露。
+   · 試行用另外幾組種子，唔會偷睇呢一局之後真係會發生乜；取平均，減少撞彩。
+   · 結果放喺 REC（唔入 G、唔入存檔）；逐個人用 setTimeout 分批計，唔會卡住畫面。 */
+var REC_WEEKS = 12, REC_SEEDS = [101, 202, 303, 404, 505];
+var REC_SKILL = { ft: 0.92, pt: 0.87 }; /* 應徵者技術嘅中間數（真正技術要做落先知） */
+var REC_MIN = 200; /* 每週多賺夠呢個數先叫「建議」，細過就當差唔多打和（示範估算） */
+var REC_AREA = { cook: 'K', bar: 'B', floor: 'F', cashier: 'F', captain: 'F', dish: 'D' };
+var REC_BAD = ['易遲到', '慢手', '想轉行', '怕 AI', '脾氣差'];
+var REC = { key: '', job: 0, done: 0, total: 0, res: null, ideal: null };
+/* 間舖有任何改動（人手、更表、AI、價錢、刷新名單……）就要重新計 */
+function recKey(s) {
+  return JSON.stringify(s, function (k, v) { return k === 'hist' || k === 'log' || k === 'months' || k === 'itemTot' || k === 'events' ? undefined : v; }) + JSON.stringify(G.cvRef || {});
+}
+function recTrim(s) { var x = cloneJ(s); x.cf = false; x.log = []; x.hist = (x.hist || []).slice(-4); return x; }
+/* 試行：下星期一開工，12 週取平均 */
+function recRun(base, hire, seed) {
+  var x = cloneJ(base), p = 0, lost = 0, low = x.cash; x.seed = base.seed + seed;
+  if (hire) x.hireQ = (x.hireQ || []).concat([hire]);
+  for (var i = 0; i < REC_WEEKS; i++) { var r = shopStep(x); low = Math.min(low, x.cash); p += r.profit; lost += r.lost; }
+  return { p: p / REC_WEEKS, lost: lost / REC_WEEKS, low: low };
+}
+function recHire(s, c) { return { role: c.role, wage: c.wage, hourly: c.hourly, from: c.from, to: c.to, days: c.days, at: s.week, cv: { name: c.name, skill: REC_SKILL[c.type], trait: [c.trait[0]] } }; }
+/* 每週人工連強積金（同引擎一樣計） */
+function recCost(c) { var w = c.hourly ? Math.max(c.hourly, MIN_WAGE) * (c.to - c.from) * c.days : wk(c.wage); return w + Math.min(w * MPF_RATE, wk(MPF_CAP)); }
+function recEval(base, bs, c) {
+  var hr = recHire(base, c), g = 0, lost = 0, low = Infinity, lowB = Infinity, win = 0;
+  REC_SEEDS.forEach(function (sd, i) { var t = recRun(base, hr, sd), d = t.p - bs[i].p; g += d; if (d > 0) win++; lost += bs[i].lost - t.lost; low = Math.min(low, t.low); lowB = Math.min(lowB, bs[i].low); });
+  g /= REC_SEEDS.length; lost /= REC_SEEDS.length;
+  var broke = low < 0 && low < lowB;
+  return { gain: g, saved: lost, low: low, broke: broke, yes: g >= REC_MIN && win >= REC_SEEDS.length - 1 && !broke };
+}
+function recStart(s, key) {
+  var job = ++REC.job, base = recTrim(s), L = [], bs = null, i = 0;
+  HIRE_ORDER.forEach(function (r) { ['ft', 'pt'].forEach(function (t) { cvs(r, t).forEach(function (c, n) { if (!c.taken) L.push({ role: r, type: t, i: n, c: c }); }); }); });
+  /* 理想更：每個崗位 × 每段兼職時間，用一般時薪試；今個星期冇呢類人應徵都講到應該請邊類 */
+  ['cook', 'bar', 'floor', 'dish'].forEach(function (r) { PT_SHIFTS.forEach(function (S) { L.push({ role: r, type: 'pt', ideal: 1, c: { name: '', role: r, type: 'pt', wage: null, hourly: Math.round(HIRE_ROLES[r].pt * 1.04), from: S[1], to: S[2], shift: S[0], days: 5, trait: ['穩陣'] } }); }); });
+  REC.key = key; REC.res = null; REC.ideal = null; REC.done = 0; REC.total = L.length;
+  (function step() {
+    if (job !== REC.job) return; /* 狀態改咗，舊嗰次作廢 */
+    if (!bs) bs = REC_SEEDS.map(function (sd) { return recRun(base, null, sd); });
+    else if (i < L.length) { var e = recEval(base, bs, L[i].c); for (var k in e) L[i][k] = e[k]; i++; REC.done = i; }
+    if (i < L.length) { setTimeout(step, 0); return; }
+    /* 收銀同樓面做同一區；差唔多就揀樓面（樓面仲可以幫手洗碗） */
+    var sc = function (x) { return x.gain - (x.role === 'cashier' ? 120 : 0); };
+    L.sort(function (a, b) { return (b.yes ? 1 : 0) - (a.yes ? 1 : 0) || sc(b) - sc(a); });
+    REC.ideal = L.filter(function (x) { return x.ideal && x.yes; })[0] || null;
+    REC.res = L.filter(function (x) { return !x.ideal; });
+    if (PANEL.id === 'staff' && PANEL.sub === 'rec') renderPanel(true);
+  })();
+}
+/* 點解請呢個人：今個星期喺佢返工時間，嗰區做唔切走咗幾多客；排班缺幾多個時段 */
+function recWhy(s, x) {
+  var c = x.c, a = REC_AREA[c.role], by = {}, top = null, gaps = 0, out = [];
+  var hit = function (sl) { return overlapH(c.from, c.to, sl.from, sl.to) >= 1; };
+  (G.wk ? G.wk.days : []).forEach(function (d) {
+    for (var k in d.slot || {}) { var v = d.slot[k]; if (v.bt === a && hit(v)) by[k] = (by[k] || 0) + Math.max(0, v.d - v.s); }
+    if (d.open) rotaGaps(s, d.dow).forEach(function (g) { if (!g.covered && g.area === a && hit(g.n)) gaps++; });
+  });
+  for (var k2 in by) if (by[k2] >= 5 && (!top || by[k2] > by[top])) top = k2;
+  if (top) out.push('今個星期' + SLOT_NAME[top] + AREA_NAME[a] + '做唔切，估計走 ' + Math.round(by[top]) + ' 位客');
+  if (gaps) out.push('下星期排班，' + AREA_NAME[a] + '有 ' + gaps + ' 個時段缺人');
+  if (x.saved >= 1) out.push('請咗之後，每週少走約 ' + Math.round(x.saved) + ' 位客');
+  if (c.role === 'captain') out.push('部長會分擔老闆嘅排更同衛生工作');
+  return out;
+}
+/* 今個星期走客最多係邊個時段、邊一區（請人未必解決到，例如坐滿） */
+function recBottle() {
+  var by = {}, top = null;
+  (G.wk ? G.wk.days : []).forEach(function (d) { for (var k in d.slot || {}) { var v = d.slot[k], id = k + ':' + v.bt; by[id] = (by[id] || 0) + Math.max(0, v.d - v.s); } });
+  for (var i in by) if (by[i] >= 10 && (!top || by[i] > by[top])) top = i;
+  return top ? { slot: top.split(':')[0], area: top.split(':')[1], n: Math.round(by[top]) } : null;
+}
+function recWho(c) { return '<b>' + h(c.name) + '</b><span class="tag2">' + (c.type === 'pt' ? '兼職' : '全職') + HIRE_ROLES[c.role].name + '</span>'; }
+function recAmt(v) { return '<b class="num ' + (v >= 0 ? 'rcp' : 'neg') + '">' + $m(v, true) + '</b>'; }
+function recBtns(x) {
+  var v = x.role + ':' + x.type;
+  return '<div class="chips"><button class="btn sm' + (x.yes ? ' pri' : '') + '" data-act="recHire" data-v="' + v + ':' + x.i + '">請佢</button><button class="btn sm" data-act="recGo" data-v="' + v + '">睇呢個崗位嘅應徵者</button></div>';
+}
+function recCard(s, x, top) {
+  var c = x.c, bad = REC_BAD.indexOf(c.trait[0]) >= 0, cost = recCost(c);
+  return '<div class="card nolink' + (top ? ' hi' : '') + '"><div class="row rcw">' + recWho(c) + '<span>' + (c.wage ? $m(c.wage) + '／月' : '$' + c.hourly + '／小時') + '</span></div>' +
+    '<div class="row3"><span>' + (c.shift ? c.shift + ' ' : '') + hhmm(c.from * 60) + '–' + hhmm(c.to * 60) + '</span><span>每週 ' + c.days + ' 日</span><span>經驗 ' + c.yrs + ' 年</span></div>' +
+    '<div class="stats">' + stat('每週多賺', recAmt(x.gain)) + stat('每週人工', $m(cost)) + stat('最低現金', $m(x.low), '', x.low < 0 ? 'bad' : '') + '</div>' +
+    '<ul class="ul">' + recWhy(s, x).map(function (t) { return '<li>' + h(t) + '</li>'; }).join('') + '</ul>' +
+    '<p class="fine"><span class="' + (bad ? 'con' : '') + '">面試印象：' + h(c.trait[0]) + '</span></p>' + recBtns(x) + '</div>';
+}
+/* 今個星期冇啱嘅人應徵：講明應該等邊類人，可以即刻刷新名單 */
+function recIdeal(s, x) {
+  var c = x.c;
+  return '<div class="card hi nolink"><div class="row rcw"><b>應該請</b><span class="tag2">兼職' + HIRE_ROLES[c.role].name + '</span><span>' + c.shift + ' ' + hhmm(c.from * 60) + '–' + hhmm(c.to * 60) + '</span></div>' +
+    '<div class="stats">' + stat('每週多賺', recAmt(x.gain)) + stat('每週人工', $m(recCost(c))) + stat('最低現金', $m(x.low), '', x.low < 0 ? 'bad' : '') + '</div>' +
+    '<ul class="ul">' + recWhy(s, x).map(function (t) { return '<li>' + h(t) + '</li>'; }).join('') + '</ul>' +
+    '<p class="fine">但今個星期嘅應徵者冇人值得請：時間唔啱，或者人工高過幫到手嘅錢。可以刷新名單、下星期再睇，或者請替更頂住先。</p>' +
+    '<div class="chips"><button class="btn sm pri" data-act="recRefresh" data-v="' + c.role + '">刷新名單（$' + REFRESH_COST + '）</button><button class="btn sm" data-act="pgo" data-v="staff:hire">去請替更</button></div></div>';
+}
+function recTable(R) {
+  var cell = function (r, t) {
+    var L = R.filter(function (x) { return x.role === r && x.type === t; }); if (!L.length) return '<td>' + (HIRE_ROLES[r][t] ? '冇人應徵' : '—') + '</td>';
+    var b = L.reduce(function (a, x) { return x.gain > a.gain ? x : a; });
+    return '<td><button class="mini" data-act="recGo" data-v="' + r + ':' + t + '">' + recAmt(b.gain) + '</button></td>';
+  };
+  return '<div class="card"><b>每個崗位試算（每週多賺或者蝕）</b><table class="t"><thead><tr><th>崗位</th><th>全職</th><th>兼職</th></tr></thead><tbody>' + HIRE_ORDER.map(function (r) { return '<tr><td>' + HIRE_ROLES[r].name + '</td>' + cell(r, 'ft') + cell(r, 'pt') + '</tr>'; }).join('') + '</tbody></table>' +
+    '<p class="fine">每格係嗰個崗位最抵嗰位應徵者。撳個數去睇晒名單。</p></div>';
+}
+function recHTML() {
+  if (G.view === 'ctl') return '<p class="fine">你而家參觀緊隔籬；返自己間舖先睇到建議。</p>';
+  var s = G.s, key = recKey(s); if (REC.key !== key) recStart(s, key);
+  var head = '<p class="fine">用你間舖而家嘅人手、更表同客流，逐個應徵者試行，同「唔請人」比較。</p>';
+  if (!REC.res) return head + '<div class="card"><b>試緊每位應徵者</b><div class="row">' + bar(REC.done / Math.max(1, REC.total), 'g') + '<span class="num">' + REC.done + '／' + REC.total + '</span></div></div>';
+  var R = REC.res, yes = R.filter(function (x) { return x.yes; }), q = (s.hireQ || []).filter(function (x) { return x.cv; }), quit = s.staff.filter(function (p) { return p.quit && !p.temp; }), html = head;
+  if (q.length) html += '<p class="fine">等緊入職 ' + q.length + ' 人，已經計埋。</p>';
+  if (quit.length && s.policy.replace) html += '<p class="fine">離職中 ' + quit.length + ' 人，走咗之後會自動補返同崗位，已經計埋。</p>';
+  if (yes.length) {
+    var used = {}, alt = []; used[yes[0].role] = 1;
+    yes.forEach(function (x) { if (!used[x.role] && alt.length < 2) { used[x.role] = 1; alt.push(x); } });
+    var I = REC.ideal, more = I && I.gain > yes[0].gain + 300;
+    html += '<h4 class="rch">建議請呢位</h4>' + recCard(s, yes[0], true) + (more ? '<div class="row rcw"><span class="fine">如果有呢類人應徵會更好</span><span class="tag2">兼職' + HIRE_ROLES[I.role].name + '</span><span class="fine">' + I.c.shift + ' ' + hhmm(I.c.from * 60) + '–' + hhmm(I.c.to * 60) + '</span>' + recAmt(I.gain) + '</div>' : '');
+    if (alt.length) html += '<h4 class="rch">其他值得請嘅崗位</h4><p class="fine">每個係單獨請嘅效果，唔可以加埋；請咗一個之後會重新計。</p>' + alt.map(function (x) { return recCard(s, x); }).join('');
+  } else if (REC.ideal) html += recIdeal(s, REC.ideal);
+  else {
+    var bt = recBottle(), fix = { S: ['space:seat', '去改擺位'], K: ['space:kitchen', '去廚房'], F: ['ai:over', '去 AI 部署'] }, b = R[0], broke = R.some(function (x) { return x.broke && x.gain >= REC_MIN; });
+    html += '<div class="card hi nolink"><b>暫時唔建議請人</b><p class="fine">' + (broke ? '有人請咗會多賺，但現金會跌穿零，要先搞掂現金。' : '每位應徵者試落去，多賺嘅錢都唔夠俾人工，或者只係差唔多打和。') + '</p>' +
+      (b ? '<div class="row rcw"><span class="fine">最接近嗰位</span>' + recWho(b.c) + recAmt(b.gain) + '</div>' : '') +
+      (bt ? '<p class="fine">今個星期' + SLOT_NAME[bt.slot] + (bt.area === 'S' ? '坐滿' : AREA_NAME[bt.area] + '做唔切') + '，走咗約 ' + bt.n + ' 位客</p>' : '') +
+      '<p class="fine">想繁忙時少走客，可以先調更，或者淨係最忙嗰日請替更。</p><div class="chips">' + (bt && fix[bt.area] ? '<button class="btn sm pri" data-act="pgo" data-v="' + fix[bt.area][0] + '">' + fix[bt.area][1] + '</button>' : '') + '<button class="btn sm" data-act="pgo" data-v="staff:rota">去排班</button><button class="btn sm" data-act="pgo" data-v="staff:hire">去請替更</button></div></div>';
+  }
+  return html + recTable(R) +
+    '<p class="fine">數字係新人開工後 12 個星期嘅平均，已扣人工同強積金，亦計埋新人頭幾週慢手。最低現金係試算期間最低嗰刻。</p><p class="fine">真正技術同另一樣性格要做落先知，呢度用一般水平計；突發事件冇計。數字係示範估算。</p>';
+}
+ACT.recHire = function (b) { var v = b.dataset.v.split(':'); hireCv(cvs(v[0], v[1])[+v[2]]); sfx('click'); if (typeof TODO !== 'undefined') TODO.at = 0; };
+ACT.recRefresh = function (b) { var u = hireUI(); u.role = b.dataset.v; u.type = 'pt'; ACT.hireRefresh(); };
+ACT.recGo = function (b) { var v = b.dataset.v.split(':'), u = hireUI(); u.role = v[0]; u.type = v[1]; openPanel('staff', 'hire'); };
+
+/* 英文：呢頁嘅字 */
+(function () {
+  var D = { '建議聘請': 'Who to hire', '全職': 'Full-time', '早市': 'Morning', '崗位': 'Role', '相關': 'Related', '‹ 返回': '‹ Back', '回本比較': 'Payback',
+    '用你間舖而家嘅人手、更表同客流，逐個應徵者試行，同「唔請人」比較。': 'Each applicant is tried out on your shop as it is now (staff, shifts, customers) and compared with hiring nobody.',
+    '試緊每位應徵者': 'Trying out each applicant', '建議請呢位': 'Recommended hire', '其他值得請嘅崗位': 'Other roles worth hiring',
+    '每個係單獨請嘅效果，唔可以加埋；請咗一個之後會重新計。': 'Each figure is for hiring that person alone, so do not add them up. The page recalculates after each hire.',
+    '每週多賺': 'Extra profit / week', '每週人工': 'Pay / week', '最低現金': 'Lowest cash', '請佢': 'Hire', '睇呢個崗位嘅應徵者': 'See applicants for this role',
+    '部長會分擔老闆嘅排更同衛生工作': 'A captain takes over scheduling and hygiene work from the owner', '每個崗位試算（每週多賺或者蝕）': 'Every role tried out (weekly gain or loss)',
+    '每格係嗰個崗位最抵嗰位應徵者。撳個數去睇晒名單。': 'Each figure is the best applicant for that role. Click it to see the full list.', '冇人應徵': 'No applicants',
+    '暫時唔建議請人': 'No hire recommended for now', '有人請咗會多賺，但現金會跌穿零，要先搞掂現金。': 'Some hires would pay off, but cash would drop below zero first. Sort out cash before hiring.',
+    '每位應徵者試落去，多賺嘅錢都唔夠俾人工，或者只係差唔多打和。': 'No applicant earns clearly more than they cost.', '最接近嗰位': 'Closest', '應該請': 'You need', '刷新名單（$400）': 'New applicants ($400)', '如果有呢類人應徵會更好': 'Even better, if one applies',
+    '但今個星期嘅應徵者冇人值得請：時間唔啱，或者人工高過幫到手嘅錢。可以刷新名單、下星期再睇，或者請替更頂住先。': 'But nobody applying this week is worth hiring: the hours do not fit, or they cost more than they bring in. Refresh the list, check again next week, or use a temp for now.',
+    '想繁忙時少走客，可以先調更，或者淨係最忙嗰日請替更。': 'To lose fewer customers at peak times, adjust shifts first, or bring in a temp on the busiest day only.', '去排班': 'Go to schedule', '去請替更': 'Get a temp', '去改擺位': 'Change seating', '去廚房': 'Go to kitchen', '去 AI 部署': 'Go to AI',
+    '數字係新人開工後 12 個星期嘅平均，已扣人工同強積金，亦計埋新人頭幾週慢手。最低現金係試算期間最低嗰刻。': 'Figures are averages over the first 12 weeks on the job, after pay and MPF, and allow for new staff being slow at first. Lowest cash is the lowest point during the trial.',
+    '真正技術同另一樣性格要做落先知，呢度用一般水平計；突發事件冇計。數字係示範估算。': 'True skill and the second trait only show on the job, so an average level is used. Random events are not included. All figures are demo estimates.',
+    '你而家參觀緊隔籬；返自己間舖先睇到建議。': 'You are visiting next door. Go back to your shop to see recommendations.' };
+  for (var k in D) if (!EN_DICT[k]) EN_DICT[k] = D[k];
+  var T = { '手快': 'fast', '穩陣': 'steady', '口甜': 'charming', '細心': 'careful', '勤力': 'hard-working', '易遲到': 'often late', '慢手': 'slow', '想轉行': 'wants to change trade', '怕 AI': 'wary of AI', '識 WhatsApp': 'knows WhatsApp', '大學生': 'university student', '脾氣差': 'short-tempered' };
+  var E = function (w) { return EN_DICT[w] || w; };
+  EN_PAT.push(
+    [/^› (.+)$/, function (_, a) { return '› ' + trEN(a); }], /* 面板標題嘅分頁名 */
+    [/^(全職|兼職)(廚師|水吧|樓面|收銀|洗碗|部長)$/, function (_, a, b) { return E(a) + ' ' + E(b).toLowerCase(); }],
+    [/^(\$[\d,]+)／月$/, '$1/month'], [/^(\$[\d,]+)／小時$/, '$1/hour'], [/^([+−]\$[\d,]+)$/, '$1'],
+    [/^(早市|午市|晚市|午晚) (\d\d:\d\d–\d\d:\d\d)$/, function (_, a, b) { return ({ '早市': 'Morning', '午市': 'Lunch', '晚市': 'Dinner', '午晚': 'Lunch to dinner' })[a] + ' ' + b; }],
+    [/^每週 (\d) 日$/, '$1 days/week'], [/^經驗 (\d+) 年$/, '$1 yrs experience'],
+    [/^今個星期(早餐|午市|下午茶|晚市)(廚房|水吧|樓面|洗碗)做唔切，估計走 (\d+) 位客$/, function (_, a, b, n) { return E(b) + ' cannot keep up at ' + E(a).toLowerCase() + ' this week: about ' + n + ' customers lost'; }],
+    [/^下星期排班，(廚房|水吧|樓面|洗碗)有 (\d+) 個時段缺人$/, function (_, a, n) { return 'Next week\'s schedule: ' + E(a).toLowerCase() + ' short of staff in ' + n + ' time slots'; }],
+    [/^今個星期(早餐|午市|下午茶|晚市)(坐滿|(?:廚房|水吧|樓面|洗碗)做唔切)，走咗約 (\d+) 位客$/, function (_, a, b, n) { return (b === '坐滿' ? 'Seats are full' : E(b.slice(0, 2)) + ' cannot keep up') + ' at ' + E(a).toLowerCase() + ' this week: about ' + n + ' customers lost'; }],
+    [/^請咗之後，每週少走約 (\d+) 位客$/, 'After hiring, about $1 fewer customers lost per week'],
+    [/^面試印象：(.+)$/, function (_, a) { return 'Interview impression: ' + (T[a] || a); }],
+    [/^等緊入職 (\d+) 人，已經計埋。$/, '$1 already hired and starting soon (included).'],
+    [/^離職中 (\d+) 人，走咗之後會自動補返同崗位，已經計埋。$/, '$1 leaving. The same role is refilled automatically (included).']);
+})();
 
 /* ==== p_gfx ==== */
 /* p_gfx.js — v0.18 畫質：自動／高／中／低。自動模式量住每秒幾多幀，慢就逐級減，唔會自己跳返上去（避免一時高一時低）。
