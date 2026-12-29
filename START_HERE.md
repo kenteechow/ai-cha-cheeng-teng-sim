@@ -2,7 +2,7 @@
 
 hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐廳邊啲工作、要幾錢、要幾耐、邊度一定要人把關、AI 接手之後啲人點。
 
-**而家版本：v0.12.3（2026-12-06）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
+**而家版本：v0.18.0（2026-12-27；2026-12-29 補充診斷服務價錢）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
 
 ## 接手次序
 1. `AI_HANDOFF.md`：規則同陷阱（一定要睇）。
@@ -17,10 +17,13 @@ hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐�
 pip install playwright && playwright install chromium   # 瀏覽器測試用
 python3 build.py                                         # 合併 src/ → dist/
 node tests/engine_test.js && node tests/balance_test.js
-python3 tests/game_smoke.py                              # 其餘見 docs/BALANCE_AND_TESTING.md
+python3 tests/v18_test.py                                # 每版各有一個，見 docs/BALANCE_AND_TESTING.md
 ```
+- 瀏覽器測試一次只跑一個；唔好喺用戶部機跑 `tests/run_all.py`（會同時開幾個瀏覽器，用戶要求唔好）。
 - 遊戲：`dist/standalone.html`；沙盒：`dist/sandbox_standalone.html`。直接用瀏覽器開，要上網載 three.js r128（cdnjs）。測試用本機 `vendor/three.min.js`，唔使上網。
-- 線上版（用戶嘅 claude.ai Artifact）：遊戲 https://claude.ai/artifact/P4kSXRLxfHRU2bRcq4CxRz 、沙盒 https://claude.ai/artifact/KK7kDMG9ZEoXuUpnQqmmaJ 。其他 AI 未必有權更新，改完交 `dist/` 檔案俾用戶就得。
+- 線上版（GitHub Pages）：遊戲 https://kenteechow.github.io/ai-cha-cheeng-teng-sim/ 、沙盒 https://kenteechow.github.io/ai-cha-cheeng-teng-sim/sandbox.html 。原始碼 https://github.com/kenteechow/ai-cha-cheeng-teng-sim 。
+- 推送：`main` 放原始碼；`gh-pages` 只放 `index.html`（＝`dist/standalone.html`）、`sandbox.html`（＝`dist/sandbox_standalone.html`）、`.nojekyll`。GitHub 登入由用戶自己做。
+- 另有 claude.ai Artifact 版，連結喺 `HANDOFF.md` 第 4 節（用標「新」嗰兩條）。
 
 ## 系統 → 函數
 | 系統 | 函數 |
