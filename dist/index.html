@@ -628,7 +628,7 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></head><body class="game"><div id="view"></div><div id="hud" hidden></div><div id="panel" class="glass" hidden></div><div id="toasts"></div><div id="title" hidden></div><div id="sbWrap" hidden><div class="sbback"><button class="pill" data-act="sbBack">返主選單</button></div><div class="sb" id="sb"></div></div><div id="pops"></div><div id="bubble" hidden></div><div id="fail" hidden></div><div id="modalWrap" hidden></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.22.0';
+var VERSION = 'v0.22.1';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -952,7 +952,7 @@ var OPENINGS = [
       { name: '阿 Ken', role: 'pt', hourly: 65, from: 16, to: 21.5, days: 6, skill: 0.85, trait: ['大學生', '識拍片'] }
     ],
     rel: [['強哥', '阿芬', 'feud', '強哥嫌阿芬慢手，成日喺廚房鬧佢'], ['華姐', '黃姐', 'friend', '做咗十年同事，放工一齊飲茶'], ['阿珍', '阿基', 'mentor', '阿珍帶阿基入行，教佢排位']],
-    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B' }
+    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B', keep: 0.85, keepDig: 0.9 }
   },
   {
     id: 'C', name: '老字號', shopName: '梁記冰室', place: '深水埗唐樓地舖 1,500 呎', diff: '難', color: '#b8442f',
@@ -1001,6 +1001,9 @@ OPENINGS.push({
 /* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
    冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
 var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
+/* 熟客留存目標：揀咗「已經數位化」要高啲（keepDig），唔係就乜都唔做都達標 */
+function goalKeep(g, dig) { return dig && g.keepDig || g.keep || 0.85; }
+function goalText(g, dig) { return g.keep ? g.text.replace(Math.round(g.keep * 100) + '%', Math.round(goalKeep(g, dig) * 100) + '%') : g.text; }
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });
 
 /* ==== p_segs ==== */
@@ -2419,7 +2422,7 @@ function controlPolicy(c) {
 /* 一年（或者 n 週） */
 function runSim(op, strat, seed, weeks, opts) {
   opts = opts || {};
-  var s = newShop(op, seed); s.cf = !!opts.ledger;
+  var s = newShop(op, seed, opts.dig); s.cf = !!opts.ledger;
   var c = opts.control ? newControl(s) : null;
   if (opts.tweak) { opts.tweak(s); if (c) opts.tweak(c); }
   var st = STRATS[strat] || STRATS.none, out = [], cout = [];
@@ -2444,7 +2447,7 @@ function monthRows(s) {
 }
 function checkGoal(s) {
   var o = OPENING[s.op], g = o.goal, rows = monthRows(s).filter(function (r) { return r.weeks >= 4; });
-  var res = { ok: false, text: g.text, detail: '' };
+  var res = { ok: false, text: goalText(g, s.dig), detail: '' };
   if (g.type === 'A') {
     var run = 0, best = 0;
     rows.forEach(function (r) { if (r.profit >= 0 && r.ownerH <= 66) { run++; best = Math.max(best, run); } else run = 0; });
@@ -2452,7 +2455,7 @@ function checkGoal(s) {
   } else if (g.type === 'B') {
     var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
     var tp = rows.reduce(function (a, r) { return a + r.profit; }, 0);
-    res.ok = r1 / r0 >= 0.85 && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
+    res.ok = r1 / r0 >= goalKeep(g, s.dig) && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
   } else if (g.type === 'C') {
     var run2 = 0, best2 = 0, lim = rows.filter(function (r) { return r.m <= monthOf(39 * 7); });
     lim.forEach(function (r) { if (r.profit > 0) { run2++; best2 = Math.max(best2, run2); } else run2 = 0; });
@@ -4544,7 +4547,7 @@ function weekBase(r, full) {
 function renderGoal() {
   var s = G.s, o = OPENING[s.op], gb = el('goalBar'), html = '';
   if (typeof chalHTML === 'function') html += chalHTML();
-  if (o.goal.weeks && !G.goalDone) html += '<div><span><b>目標</b>　' + h(o.goal.text) + '</span><span class="gl">剩 ' + Math.max(0, o.goal.weeks - s.week + 1) + ' 週</span></div>';
+  if (o.goal.weeks && !G.goalDone) html += '<div><span><b>目標</b>　' + h(goalText(o.goal, s.dig)) + '</span><span class="gl">剩 ' + Math.max(0, o.goal.weeks - s.week + 1) + ' 週</span></div>';
   var b = G.view === 'ctl' ? null : weekBase();
   if (b) {
     var pct = Math.min(100, b.rev / Math.max(1, b.need) * 100), ok = b.rev >= b.need;
@@ -4710,7 +4713,7 @@ function renderTitle() {
       var b = x.base ? OPENING[x.base] : x, n = x.keepStaff ? x.keepStaff.length - 1 : b.staff.length - 1;
       return '<button class="op' + (TITLE.sel === x.id ? ' on' : '') + '" data-act="pickOp" data-v="' + x.id + '"><i style="background:' + x.color + '"></i><span class="on1"><b>' + h(x.name) + '</b><em>' + h(x.place) + '</em></span><span class="on2">難度 ' + x.diff + '<br>' + (n + 1) + ' 人 · ' + $m(b.cash) + '</span></button>';
     }).join('') + '</div>' +
-    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(o.goal.text) + '</p>' + (o.aiStart ? '' : digHTML()) + '<button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
+    (o ? '<div class="opd"><p>' + h(o.story) + '</p><p><b>主要客群：</b>' + h(openMix(o)) + '</p><p><b>目標：</b>' + h(goalText(o.goal, !o.aiStart && TITLE.dig)) + '</p>' + (o.aiStart ? '' : digHTML()) + '<button class="btn pri big" data-act="startOp" data-v="' + o.id + '">開始</button></div>' : '<p class="fine">揀一個開局睇詳情。</p>') +
     '<div class="tp-bot"><button class="btn" data-act="demo">示範模式</button><button class="btn" data-act="sandbox">沙盒模擬器</button></div>' +
     '<p class="fine">數字係示範估算或者有來源（見「沙盒模擬器 › 數據來源同假設」）。非牟利，用嚟拍片。</p></div>';
 }
@@ -4722,7 +4725,7 @@ function digNames() { return START_L1.map(function (id) { return DEPT[id].levels
 function digHTML() {
   var on = TITLE.dig ? 1 : 0;
   return '<div class="digsel"><b>開局有冇數位化（L1）</b><div class="chips" role="group" aria-label="開局有冇數位化">' + ['未數位化', '已經數位化'].map(function (n, i) { return '<button class="chip' + (on === i ? ' on' : '') + '" aria-pressed="' + (on === i) + '" data-act="pickDig" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><p class="fine">' +
-    (on ? '較易。已經有：' + digNames() + '。唔使再俾建置費，每月月費 ' + $m(digFee()) + '。邊幾樣算已經有係示範估算。' : '原本難度。好似好多大排檔咁，全部靠紙筆同把口；想要 L1 就入去之後逐個買。') + '</p></div>';
+    (on ? '較易。已經有：' + digNames() + '。唔使再俾建置費，每月月費 ' + $m(digFee()) + '。邊幾樣算已經有係示範估算。' + (OPENING[TITLE.sel].goal.keepDig ? '熟客留存目標提高到 ' + Math.round(OPENING[TITLE.sel].goal.keepDig * 100) + '%。' : '') : '原本難度。好似好多大排檔咁，全部靠紙筆同把口；想要 L1 就入去之後逐個買。') + '</p></div>';
 }
 ACT.pickDig = function (b) { var q = document.querySelector('#title .tp'), y = q ? q.scrollTop : 0; TITLE.dig = +b.dataset.v; renderTitle(); q = document.querySelector('#title .tp'); if (q) q.scrollTop = y; sfx('click'); }; /* 重畫唔好跳返上頂 */
 ACT.continue = function () { var sv = loadSave(); if (sv) resumeGame(sv.G); };
@@ -4802,7 +4805,7 @@ defPanel('biz', {
     }
     if (sub === 'seg') {
       var tot0 = 0, tot1 = 0; for (var k in s.regs0) { tot0 += s.regs0[k]; tot1 += s.regs[k]; }
-      return '<div class="stats">' + stat('熟客', Math.round(tot1) + ' 位') + stat('開局', Math.round(tot0) + ' 位') + stat('留存', Math.round(tot1 / tot0 * 100) + '%', '', tot1 / tot0 < 0.85 ? 'warn' : '') + '</div>' +
+      return '<div class="stats">' + stat('熟客', Math.round(tot1) + ' 位') + stat('開局', Math.round(tot0) + ' 位') + stat('留存', Math.round(tot1 / tot0 * 100) + '%', '', tot1 / tot0 < goalKeep(OPENING[G.s.op].goal, G.s.dig) ? 'warn' : '') + '</div>' +
         segCards(s, r) +
         '<p class="fine">熟客係模擬名單，唔係某段時間實際到店人數。「消費意欲」＝嚟嘅次數同每位使幾多，受宣傳、優惠、AI 同遊客人數影響（下星期生效）。</p>';
     }
@@ -5668,8 +5671,8 @@ function milestones(r) {
 function goalCheck() {
   var s = G.s, o = OPENING[s.op]; if (!o.goal.weeks || G.goalDone) return;
   var g = checkGoal(s);
-  if (g.ok && (o.goal.type !== 'B' || s.week >= o.goal.weeks)) { G.goalDone = true; sfx('win'); showModal({ title: '目標完成', html: '<p>' + h(o.goal.text) + '</p><p><b>' + h(g.detail) + '</b></p><p class="fine">可以繼續玩落去。</p>', buttons: [{ label: '繼續', primary: true }] }); }
-  else if (s.week >= o.goal.weeks) { G.goalDone = true; showModal({ title: '目標未達成', html: '<p>' + h(o.goal.text) + '</p><p>' + h(g.detail) + '</p><p class="fine">可以去「報告」睇你同隔籬嘅比較，或者繼續玩。</p>', buttons: [{ label: '繼續', primary: true }] }); }
+  if (g.ok && (o.goal.type !== 'B' || s.week >= o.goal.weeks)) { G.goalDone = true; sfx('win'); showModal({ title: '目標完成', html: '<p>' + h(goalText(o.goal, s.dig)) + '</p><p><b>' + h(g.detail) + '</b></p><p class="fine">可以繼續玩落去。</p>', buttons: [{ label: '繼續', primary: true }] }); }
+  else if (s.week >= o.goal.weeks) { G.goalDone = true; showModal({ title: '目標未達成', html: '<p>' + h(goalText(o.goal, s.dig)) + '</p><p>' + h(g.detail) + '</p><p class="fine">可以去「報告」睇你同隔籬嘅比較，或者繼續玩。</p>', buttons: [{ label: '繼續', primary: true }] }); }
 }
 function onMonthEnd(m) {
   if (G.title) return;
@@ -6728,7 +6731,7 @@ function enterGame() {
 }
 function showStory(op) {
   var o = OPENING[op];
-  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', G.s.dig ? o.diff + '（較易）' : o.diff) + '</div>' + (o.aiStart ? '' : '<p><b>數位化：</b>' + (G.s.dig ? '已經有 ' + START_L1.length + ' 個崗位用緊 L1（' + digNames() + '），每月月費 ' + $m(digFee()) + '。' : '未有，全部靠紙筆同把口。想要 L1 就去「AI 部署」逐個買。') + '</p>') + '<p><b>目標：</b>' + h(o.goal.text) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
+  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', G.s.dig ? o.diff + '（較易）' : o.diff) + '</div>' + (o.aiStart ? '' : '<p><b>數位化：</b>' + (G.s.dig ? '已經有 ' + START_L1.length + ' 個崗位用緊 L1（' + digNames() + '），每月月費 ' + $m(digFee()) + '。' : '未有，全部靠紙筆同把口。想要 L1 就去「AI 部署」逐個買。') + '</p>') + '<p><b>目標：</b>' + h(goalText(o.goal, G.s.dig)) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
 }
 function toTitle() {
   PANEL.id = null; el('panel').hidden = true; el('hud').hidden = true; el('modalWrap').hidden = true; MQ.length = 0;
@@ -7287,7 +7290,7 @@ function peerData() {
   var s = G.s, n = s.hist.length;
   if (PEER.week !== s.week || PEER.op !== s.op) {
     PEER = { week: s.week, op: s.op, smart: null };
-    if (!G.custom && n > 0 && SMART_PLAN[s.op]) { var r = runSim(s.op, 'smart', s.seed, n); PEER.smart = monthRows(r.s).reduce(function (a, x) { return a + x.profit; }, 0); }
+    if (!G.custom && n > 0 && SMART_PLAN[s.op]) { var r = runSim(s.op, 'smart', s.seed, n, { dig: s.dig }); PEER.smart = monthRows(r.s).reduce(function (a, x) { return a + x.profit; }, 0); }
   }
   var sum = function (x) { return monthRows(x).reduce(function (a, m) { return a + m.profit; }, 0); };
   var me = sum(s), ctl = sum(G.ctl), H = s.hist.slice(-4);
@@ -7318,7 +7321,7 @@ function cardDraw(cv, done) {
   box(70, 530, 'AI 淨效益', $m(P.ai, true), '同一週冇 AI 比較', P.ai >= 0 ? g : r);
   box(560, 530, '老闆每週', Math.round(P.oh) + ' 個鐘', '近 4 週平均');
   box(70, 760, '走客率', Math.round(P.lostR * 100) + '%', '近 4 週', P.lostR > 0.1 ? r : null);
-  box(560, 760, '熟客留存', Math.round(P.keep * 100) + '%', '同開局比', P.keep < 0.85 ? r : null);
+  box(560, 760, '熟客留存', Math.round(P.keep * 100) + '%', '同開局比', P.keep < goalKeep(OPENING[G.s.op].goal, G.s.dig) ? r : null);
   c.fillStyle = '#efefef'; c.font = '700 34px ' + F; c.fillText('同行比較：第 ' + P.rank + '／' + P.peers.length, 70, 1030);
   c.font = '400 26px ' + F; c.fillStyle = '#9c9c9c';
   P.peers.forEach(function (p, i) { c.fillText((i + 1) + '. ' + p.n + '  ' + $m(p.v, true), 70, 1080 + i * 40); });

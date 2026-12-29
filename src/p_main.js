@@ -64,7 +64,7 @@ function enterGame() {
 }
 function showStory(op) {
   var o = OPENING[op];
-  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', G.s.dig ? o.diff + '（較易）' : o.diff) + '</div>' + (o.aiStart ? '' : '<p><b>數位化：</b>' + (G.s.dig ? '已經有 ' + START_L1.length + ' 個崗位用緊 L1（' + digNames() + '），每月月費 ' + $m(digFee()) + '。' : '未有，全部靠紙筆同把口。想要 L1 就去「AI 部署」逐個買。') + '</p>') + '<p><b>目標：</b>' + h(o.goal.text) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
+  showModal({ title: o.shopName + '：開局背景', html: '<p class="story">' + h(o.story) + '</p><div class="stats">' + stat('本錢', $m((o.base ? OPENING[o.base] : o).cash)) + stat('月租', $m((o.base ? OPENING[o.base] : o).rent)) + stat('難度', G.s.dig ? o.diff + '（較易）' : o.diff) + '</div>' + (o.aiStart ? '' : '<p><b>數位化：</b>' + (G.s.dig ? '已經有 ' + START_L1.length + ' 個崗位用緊 L1（' + digNames() + '），每月月費 ' + $m(digFee()) + '。' : '未有，全部靠紙筆同把口。想要 L1 就去「AI 部署」逐個買。') + '</p>') + '<p><b>目標：</b>' + h(goalText(o.goal, G.s.dig)) + '</p><p class="fine">操作：拖動移動鏡頭、右鍵轉、滾輪縮放、WASD；空白鍵暫停、1–4 調速度；Esc 開設定。撳舖入面嘅人睇佢諗緊乜。</p>', buttons: [{ label: '開舖', primary: true }] });
 }
 function toTitle() {
   PANEL.id = null; el('panel').hidden = true; el('hud').hidden = true; el('modalWrap').hidden = true; MQ.length = 0;

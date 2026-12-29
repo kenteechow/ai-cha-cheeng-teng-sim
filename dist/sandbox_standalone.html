@@ -628,7 +628,7 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .digsel { margin: 8px 0 10px; } .digsel .chips { margin: 5px 0; } .digsel .fine { margin: 0; }
 </style></head><body class=""><div class="sb" id="sb"></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.22.0';
+var VERSION = 'v0.22.1';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -952,7 +952,7 @@ var OPENINGS = [
       { name: '阿 Ken', role: 'pt', hourly: 65, from: 16, to: 21.5, days: 6, skill: 0.85, trait: ['大學生', '識拍片'] }
     ],
     rel: [['強哥', '阿芬', 'feud', '強哥嫌阿芬慢手，成日喺廚房鬧佢'], ['華姐', '黃姐', 'friend', '做咗十年同事，放工一齊飲茶'], ['阿珍', '阿基', 'mentor', '阿珍帶阿基入行，教佢排位']],
-    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B' }
+    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B', keep: 0.85, keepDig: 0.9 }
   },
   {
     id: 'C', name: '老字號', shopName: '梁記冰室', place: '深水埗唐樓地舖 1,500 呎', diff: '難', color: '#b8442f',
@@ -1001,6 +1001,9 @@ OPENINGS.push({
 /* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
    冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
 var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
+/* 熟客留存目標：揀咗「已經數位化」要高啲（keepDig），唔係就乜都唔做都達標 */
+function goalKeep(g, dig) { return dig && g.keepDig || g.keep || 0.85; }
+function goalText(g, dig) { return g.keep ? g.text.replace(Math.round(g.keep * 100) + '%', Math.round(goalKeep(g, dig) * 100) + '%') : g.text; }
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });
 
 /* ==== p_segs ==== */
@@ -2419,7 +2422,7 @@ function controlPolicy(c) {
 /* 一年（或者 n 週） */
 function runSim(op, strat, seed, weeks, opts) {
   opts = opts || {};
-  var s = newShop(op, seed); s.cf = !!opts.ledger;
+  var s = newShop(op, seed, opts.dig); s.cf = !!opts.ledger;
   var c = opts.control ? newControl(s) : null;
   if (opts.tweak) { opts.tweak(s); if (c) opts.tweak(c); }
   var st = STRATS[strat] || STRATS.none, out = [], cout = [];
@@ -2444,7 +2447,7 @@ function monthRows(s) {
 }
 function checkGoal(s) {
   var o = OPENING[s.op], g = o.goal, rows = monthRows(s).filter(function (r) { return r.weeks >= 4; });
-  var res = { ok: false, text: g.text, detail: '' };
+  var res = { ok: false, text: goalText(g, s.dig), detail: '' };
   if (g.type === 'A') {
     var run = 0, best = 0;
     rows.forEach(function (r) { if (r.profit >= 0 && r.ownerH <= 66) { run++; best = Math.max(best, run); } else run = 0; });
@@ -2452,7 +2455,7 @@ function checkGoal(s) {
   } else if (g.type === 'B') {
     var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
     var tp = rows.reduce(function (a, r) { return a + r.profit; }, 0);
-    res.ok = r1 / r0 >= 0.85 && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
+    res.ok = r1 / r0 >= goalKeep(g, s.dig) && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
   } else if (g.type === 'C') {
     var run2 = 0, best2 = 0, lim = rows.filter(function (r) { return r.m <= monthOf(39 * 7); });
     lim.forEach(function (r) { if (r.profit > 0) { run2++; best2 = Math.max(best2, run2); } else run2 = 0; });

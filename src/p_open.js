@@ -42,7 +42,7 @@ var OPENINGS = [
       { name: '阿 Ken', role: 'pt', hourly: 65, from: 16, to: 21.5, days: 6, skill: 0.85, trait: ['大學生', '識拍片'] }
     ],
     rel: [['強哥', '阿芬', 'feud', '強哥嫌阿芬慢手，成日喺廚房鬧佢'], ['華姐', '黃姐', 'friend', '做咗十年同事，放工一齊飲茶'], ['阿珍', '阿基', 'mentor', '阿珍帶阿基入行，教佢排位']],
-    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B' }
+    goal: { text: '一年內熟客留存 85% 以上，捱過兩餸飯開喺隔籬，全年唔蝕錢', weeks: 52, type: 'B', keep: 0.85, keepDig: 0.9 }
   },
   {
     id: 'C', name: '老字號', shopName: '梁記冰室', place: '深水埗唐樓地舖 1,500 呎', diff: '難', color: '#b8442f',
@@ -91,4 +91,7 @@ OPENINGS.push({
 /* v0.22 開局可以揀「已經數位化」：一般茶餐廳多數已經有嘅 L1。邊幾樣算「已經有」係示範估算。
    冇計顯示屏、到會、損耗、能源、培訓呢啲要另外買或者另外開生意嘅 L1。 */
 var START_L1 = ['ord', 'acct', 'msg', 'rota', 'stock', 'hyg'];
+/* 熟客留存目標：揀咗「已經數位化」要高啲（keepDig），唔係就乜都唔做都達標 */
+function goalKeep(g, dig) { return dig && g.keepDig || g.keep || 0.85; }
+function goalText(g, dig) { return g.keep ? g.text.replace(Math.round(g.keep * 100) + '%', Math.round(goalKeep(g, dig) * 100) + '%') : g.text; }
 var OPENING = {}; OPENINGS.forEach(function (o) { OPENING[o.id] = o; });

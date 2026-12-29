@@ -341,8 +341,8 @@ function milestones(r) {
 function goalCheck() {
   var s = G.s, o = OPENING[s.op]; if (!o.goal.weeks || G.goalDone) return;
   var g = checkGoal(s);
-  if (g.ok && (o.goal.type !== 'B' || s.week >= o.goal.weeks)) { G.goalDone = true; sfx('win'); showModal({ title: '目標完成', html: '<p>' + h(o.goal.text) + '</p><p><b>' + h(g.detail) + '</b></p><p class="fine">可以繼續玩落去。</p>', buttons: [{ label: '繼續', primary: true }] }); }
-  else if (s.week >= o.goal.weeks) { G.goalDone = true; showModal({ title: '目標未達成', html: '<p>' + h(o.goal.text) + '</p><p>' + h(g.detail) + '</p><p class="fine">可以去「報告」睇你同隔籬嘅比較，或者繼續玩。</p>', buttons: [{ label: '繼續', primary: true }] }); }
+  if (g.ok && (o.goal.type !== 'B' || s.week >= o.goal.weeks)) { G.goalDone = true; sfx('win'); showModal({ title: '目標完成', html: '<p>' + h(goalText(o.goal, s.dig)) + '</p><p><b>' + h(g.detail) + '</b></p><p class="fine">可以繼續玩落去。</p>', buttons: [{ label: '繼續', primary: true }] }); }
+  else if (s.week >= o.goal.weeks) { G.goalDone = true; showModal({ title: '目標未達成', html: '<p>' + h(goalText(o.goal, s.dig)) + '</p><p>' + h(g.detail) + '</p><p class="fine">可以去「報告」睇你同隔籬嘅比較，或者繼續玩。</p>', buttons: [{ label: '繼續', primary: true }] }); }
 }
 function onMonthEnd(m) {
   if (G.title) return;

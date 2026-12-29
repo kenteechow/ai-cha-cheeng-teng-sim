@@ -88,7 +88,7 @@ function controlPolicy(c) {
 /* 一年（或者 n 週） */
 function runSim(op, strat, seed, weeks, opts) {
   opts = opts || {};
-  var s = newShop(op, seed); s.cf = !!opts.ledger;
+  var s = newShop(op, seed, opts.dig); s.cf = !!opts.ledger;
   var c = opts.control ? newControl(s) : null;
   if (opts.tweak) { opts.tweak(s); if (c) opts.tweak(c); }
   var st = STRATS[strat] || STRATS.none, out = [], cout = [];
@@ -113,7 +113,7 @@ function monthRows(s) {
 }
 function checkGoal(s) {
   var o = OPENING[s.op], g = o.goal, rows = monthRows(s).filter(function (r) { return r.weeks >= 4; });
-  var res = { ok: false, text: g.text, detail: '' };
+  var res = { ok: false, text: goalText(g, s.dig), detail: '' };
   if (g.type === 'A') {
     var run = 0, best = 0;
     rows.forEach(function (r) { if (r.profit >= 0 && r.ownerH <= 66) { run++; best = Math.max(best, run); } else run = 0; });
@@ -121,7 +121,7 @@ function checkGoal(s) {
   } else if (g.type === 'B') {
     var r0 = 0, r1 = 0; for (var k in s.regs0) { r0 += s.regs0[k]; r1 += s.regs[k]; }
     var tp = rows.reduce(function (a, r) { return a + r.profit; }, 0);
-    res.ok = r1 / r0 >= 0.85 && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
+    res.ok = r1 / r0 >= goalKeep(g, s.dig) && tp >= 0; res.detail = '熟客留存 ' + Math.round(r1 / r0 * 100) + '%，全年 $' + Math.round(tp).toLocaleString();
   } else if (g.type === 'C') {
     var run2 = 0, best2 = 0, lim = rows.filter(function (r) { return r.m <= monthOf(39 * 7); });
     lim.forEach(function (r) { if (r.profit > 0) { run2++; best2 = Math.max(best2, run2); } else run2 = 0; });

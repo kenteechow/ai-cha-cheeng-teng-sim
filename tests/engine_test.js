@@ -86,6 +86,9 @@ for (var ek in FX.aiErr) ok(FX.aiErr[ek][3] > FX.aiErr[ek][2], ek + ' L3 出錯�
   d.aiMaint = 'none'; ok(START_L1.every(function (id) { return aiDrift(d, id) === 0; }), op + ' 一開波就當冇人維護');
   ok(aiCount(newControl(d)) === 0, op + ' 對照店唔應該有 L1');
 });
+var gB = OPENING.B.goal; ok(goalText(gB, 1).indexOf('90%') > 0 && goalText(gB, 0) === gB.text, 'B 已經數位化嘅目標字唔啱');
+[[0.87, true, false], [0.91, true, true]].forEach(function (x) { [0, 1].forEach(function (dg) { var s = newShop('B', 3, dg); for (var k in s.regs) s.regs[k] = s.regs0[k] * x[0]; ok(checkGoal(s).ok === x[1 + dg], 'B 留存 ' + x[0] + '、數位化 ' + dg + ' 達標判斷唔啱'); }); });
+ok(goalKeep(OPENING.A.goal, 1) === 0.85 && goalText(OPENING.C.goal, 1) === OPENING.C.goal.text, '其他開局目標唔應該變');
 var dd = newShop('D', 3, 1); ok(!dd.dig && lvOf(dd, 'ord') === 3, '全 AI 示範唔應該受影響');
 console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（15 組）');
 process.exit(fails.length ? 1 : 0);

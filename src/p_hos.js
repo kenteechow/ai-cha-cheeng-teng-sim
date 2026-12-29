@@ -186,7 +186,7 @@ function peerData() {
   var s = G.s, n = s.hist.length;
   if (PEER.week !== s.week || PEER.op !== s.op) {
     PEER = { week: s.week, op: s.op, smart: null };
-    if (!G.custom && n > 0 && SMART_PLAN[s.op]) { var r = runSim(s.op, 'smart', s.seed, n); PEER.smart = monthRows(r.s).reduce(function (a, x) { return a + x.profit; }, 0); }
+    if (!G.custom && n > 0 && SMART_PLAN[s.op]) { var r = runSim(s.op, 'smart', s.seed, n, { dig: s.dig }); PEER.smart = monthRows(r.s).reduce(function (a, x) { return a + x.profit; }, 0); }
   }
   var sum = function (x) { return monthRows(x).reduce(function (a, m) { return a + m.profit; }, 0); };
   var me = sum(s), ctl = sum(G.ctl), H = s.hist.slice(-4);
@@ -217,7 +217,7 @@ function cardDraw(cv, done) {
   box(70, 530, 'AI 淨效益', $m(P.ai, true), '同一週冇 AI 比較', P.ai >= 0 ? g : r);
   box(560, 530, '老闆每週', Math.round(P.oh) + ' 個鐘', '近 4 週平均');
   box(70, 760, '走客率', Math.round(P.lostR * 100) + '%', '近 4 週', P.lostR > 0.1 ? r : null);
-  box(560, 760, '熟客留存', Math.round(P.keep * 100) + '%', '同開局比', P.keep < 0.85 ? r : null);
+  box(560, 760, '熟客留存', Math.round(P.keep * 100) + '%', '同開局比', P.keep < goalKeep(OPENING[G.s.op].goal, G.s.dig) ? r : null);
   c.fillStyle = '#efefef'; c.font = '700 34px ' + F; c.fillText('同行比較：第 ' + P.rank + '／' + P.peers.length, 70, 1030);
   c.font = '400 26px ' + F; c.fillStyle = '#9c9c9c';
   P.peers.forEach(function (p, i) { c.fillText((i + 1) + '. ' + p.n + '  ' + $m(p.v, true), 70, 1080 + i * 40); });
