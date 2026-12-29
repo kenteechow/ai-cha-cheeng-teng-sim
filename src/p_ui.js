@@ -105,7 +105,7 @@ function weekBase(r, full) {
 function renderGoal() {
   var s = G.s, o = OPENING[s.op], gb = el('goalBar'), html = '';
   if (typeof chalHTML === 'function') html += chalHTML();
-  if (o.goal.weeks && !G.goalDone) html += '<div><span><b>目標</b>　' + h(o.goal.text) + '</span><span class="gl">剩 ' + Math.max(0, o.goal.weeks - s.week + 1) + ' 週</span></div>';
+  if (o.goal.weeks && !G.goalDone) html += '<div><span><b>目標</b>　' + h(o.goal.text) + '</span><span class="gl">剩 ' + Math.max(0, o.goal.weeks - s.week + 1) + ' 週</span></div>' + (typeof goalLine === 'function' ? goalLine() : '');
   var b = G.view === 'ctl' ? null : weekBase();
   if (b) {
     var pct = Math.min(100, b.rev / Math.max(1, b.need) * 100), ok = b.rev >= b.need;

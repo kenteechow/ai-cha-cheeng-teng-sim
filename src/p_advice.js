@@ -16,7 +16,7 @@ function weeklyAdvice(s, r) {
   if (worst && worst.lost > 20) {
     var bt = {}; (r.days || []).forEach(function (d) { var x = d.slot && d.slot[worst.id]; if (x && x.bt) bt[x.bt] = (bt[x.bt] || 0) + Math.max(0, x.d - x.s); });
     var area = Object.keys(bt).sort(function (a, b) { return bt[b] - bt[a]; })[0] || 'F', A = AREA_FIX[area] || AREA_FIX.F;
-    out.push({ k: 'lost', score: worst.lost * per, text: worst.name + (area === 'S' ? '坐滿' : A.who + '做唔切') + '，成個星期走咗 ' + Math.round(worst.lost) + ' 位客（約 $' + Math.round(worst.lost * per).toLocaleString() + '）', hint: A.alt, go: A.go, btn: A.btn });
+    out.push({ k: 'lost', slot: worst.id, area: area, n: Math.round(worst.lost), score: worst.lost * per, text: worst.name + (area === 'S' ? '坐滿' : A.who + '做唔切') + '，成個星期走咗 ' + Math.round(worst.lost) + ' 位客（約 $' + Math.round(worst.lost * per).toLocaleString() + '）', hint: A.alt, go: A.go, btn: A.btn });
   }
   /* 2. 未保本 */
   var wb = typeof weekBase === 'function' ? weekBase(r, true) : null;
@@ -47,8 +47,7 @@ function quitRisk(s, p) {
 }
 function adviceHTML() {
   var a = G.advice; if (!a || !a.list || !a.list.length || G.view === 'ctl') return '';
-  var x = a.list[0], y = a.list[1];
-  return '<div class="gadv"><div><b>顧問</b>　' + h(x.text) + '</div><div class="fine">' + h(x.hint) + (y ? '；另外：' + h(y.text) : '') + '</div>' +
-    '<button class="btn sm" data-act="advGo" data-v="' + x.go[0] + ':' + x.go[1] + '">' + h(x.btn) + '</button></div>';
+  var x = a.list[0], n = a.list.length;
+  return '<div class="gadv"><div><b>顧問</b>　' + h(x.text) + '</div>' + (n > 1 ? '<div class="fine">另外仲有 ' + (n - 1) + ' 個問題</div>' : '') +
+    '<button class="btn sm" data-act="pgo" data-v="advise:plan">睇方案</button></div>';
 }
-ACT.advGo = function (b) { var v = b.dataset.v.split(':'); openPanel(v[0], v[1]); };

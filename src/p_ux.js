@@ -49,7 +49,7 @@ function todoItems(force) {
     if (rr.length) add('y', '熟客 ' + rr.map(function (c) { return c.name; }).slice(0, 3).join('、') + ' 就快唔嚟', '去熟客', 'biz:regs');
   }
   var seen = {}; out.forEach(function (x) { seen[x.go] = 1; });
-  if (G.advice && G.advice.list) G.advice.list.slice(0, 3).forEach(function (x) { var go = x.go[0] + ':' + x.go[1]; if (x.k === 'staff' || x.k === 'hyg' || seen[go]) return; seen[go] = 1; add('y', '顧問：' + x.text, x.btn, go); });
+  if (G.advice && G.advice.list) G.advice.list.slice(0, 3).forEach(function (x) { if (x.k === 'staff' || x.k === 'hyg') return; add('y', '顧問：' + x.text, '睇方案', 'advise:plan'); });
   /* 下星期一先生效 */
   if (s.shop.layoutNext) add('i', '下星期一起座位改做 ' + layoutSeats(s.shop.layoutNext) + ' 個（新擺位）', '去座位', 'space:seat');
   if (s.shop.kitNext) add('i', '下星期一起用新廚房擺位', '去廚房', 'space:kitchen');
