@@ -67,8 +67,15 @@ ok(rc.c.priceIdx === rc.s.priceIdx && rc.c.shop.open.to === rc.s.shop.open.to, '
   var g = 0, b = 0, z = 0; [5, 6].forEach(function (sd) { g += yr('B', sd, plan()); b += yr('B', sd, plan('less')); z += yr('B', sd); });
   ok(g > z && b < z, '做啱應該賺、全部亂減份量應該蝕：' + [g - z, b - z].map(Math.round));
 })();
-/* 13. v0.19：每級寫明硬件（或者點解唔使），硬件錢包喺建置費入面；L3 出錯同成本高過 L2 */
+/* 13. 玩家請嘅人下星期一開工，唔會遲一個星期；自動補人照舊週尾入職 */
+var hs = newShop('B', 11); shopStep(hs);
+hs.hireQ = [{ role: 'floor', wage: 17000, from: 10, to: 20, days: 6, at: hs.week, cv: { name: '新人甲', skill: 0.9, trait: ['穩陣'] } }, { role: 'floor', wage: 17000, from: 10, to: 20, days: 6, at: hs.week }];
+var hn = hs.staff.length, hr = shopStep(hs), hp = hs.staff.filter(function (p) { return p.name === '新人甲'; })[0];
+ok(hp && hr.days.filter(function (d) { return d.on.indexOf(hp.id) >= 0; }).length >= 4, '請咗嘅人下星期冇返工');
+ok(hs.staff.length === hn + 2 && !hr.days.some(function (d) { return d.on.indexOf(hs.staff[hs.staff.length - 1].id) >= 0; }) && !hs.hireQ.length, '自動補人時間變咗');
+
+/* 14. v0.20：每級寫明硬件（或者點解唔使），硬件錢包喺建置費入面；L3 出錯同成本高過 L2 */
 DEPTS.forEach(function (d) { ok(d.levels.length === 3, d.id + ' 要三級'); d.levels.forEach(function (L, i) { ok(L.hw && (L.hw.length || L.hwNote), d.id + ' L' + (i + 1) + ' 冇寫硬件'); ok(hwCost(L) <= L.setup, d.id + ' L' + (i + 1) + ' 硬件貴過建置費'); }); ok(d.levels[2].fee > d.levels[1].fee, d.id + ' L3 月費應該高過 L2'); });
 for (var ek in FX.aiErr) ok(FX.aiErr[ek][3] > FX.aiErr[ek][2], ek + ' L3 出錯應該高過 L2');
-console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（13 組）');
+console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（14 組）');
 process.exit(fails.length ? 1 : 0);

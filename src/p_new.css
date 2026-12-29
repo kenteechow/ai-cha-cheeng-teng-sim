@@ -573,7 +573,11 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .plv { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 13px; }
 .plv.good { border-left-color: var(--cash-in); } .plv.bad { border-left-color: var(--cash-out); }
 @media (max-width: 860px) { .smflow { grid-template-columns: 1fr 1fr; } .plbs { grid-template-columns: 1fr; } }
-/* ── v0.19 三級定義同硬件配合 ── */
+/* v0.19 建議聘請 */
+.rcw { flex-wrap: wrap; } .rcw > :last-child { margin-left: auto; } .rcw { justify-content: flex-start; }
+.rcp { color: var(--cash-in); } .mini .rcp, .mini .neg { font-size: 12px; }
+.pbody h4.rch { margin: 4px 0 0; }
+/* ── v0.20 三級定義同硬件配合 ── */
 .lvleg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .lvleg > div { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 12px; line-height: 1.45; } .lvleg b { display: block; } .lvleg span { color: var(--text-secondary); }
 .ovtog { align-items: center; } .ovtog .ovhead { margin-left: 6px; } .ovleg { margin: 0; } @media (max-height: 760px) and (min-width: 761px) { .ovleg { display: none; } .ovtog .chip { line-height: 16px; } } .ovtog .chip { padding-top: 2px; padding-bottom: 2px; }

@@ -175,6 +175,6 @@ AI 社交媒體 L2 以上：老闆自己出嘅帖效果 ×1.25、出帖時間 �
 - 閉路電視私隱：私隱專員公署 2025-10-27 更新指引，講必要性、相稱性、清晰告示、保存期限（https://www.pcpd.org.hk/english/news_events/media_statements/press_20251027.html ）。
 - 核對鏡頭、智能磅、電力監察嘅價錢同效果、減份量對體驗分嘅影響：示範估算。
 
-## v0.19 AI 硬件（示範估算）
+## v0.20 AI 硬件（示範估算）
 每級硬件見 `src/p_depts.js` 嘅 `hw`。廚房顯示屏參考 Menusifu（2026-05，美國價）：平板款每站 US$150–600、商用觸控屏 US$400–1,500、按鍵條 US$100–500（https://www.menusifu.com/blog/kitchen-display-system-price）；遊戲用每個 $2,800 同 $1,500 港元，喺範圍入面。
 Toast 嘅按鍵條說明只有「完成」、冇「開始」（https://doc.toasttab.com/doc/platformguide/platformKitchenUsingBumpBars.html），所以遊戲假設要另加「開始」掣先知邊張單落咗鑊。其他硬件冇搵到香港公開報價，全部係估算。

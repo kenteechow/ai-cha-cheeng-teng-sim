@@ -28,6 +28,7 @@
 | `p_plan.js` | 經營策略面板、員工動作、排班、貸款、收工彈數字 |
 | `p_space.js` | 「空間」面板：座位同擺位（用 `p_plan.js` 嘅 `seatHTML`）、廚房（平面圖、設備數量、廚房牆）、設備升級 |
 | `p_advice.js` | 每週顧問 `weeklyAdvice`、辭職風險 `quitRisk`、目標欄顧問行 `adviceHTML` |
+| `p_hirerec.js` | 員工 › 建議聘請：`recStart`（分批試算）、`recEval`、`recWhy`、`recHTML`、英文字 |
 | `p_regs.js` | 熟客名單 `REG_POOL`、`regsWeek`、`regsHTML` |
 | `p_demo.js` | 示範模式（13 步：保本 → 顧問 → 回本比較 → AI → 熟客 → 員工） |
 | `p_i18n.js` | 三語 |

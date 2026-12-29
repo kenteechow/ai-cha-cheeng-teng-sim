@@ -108,7 +108,7 @@ function flowHTML(r) {
 
 /* ── 員工 ── */
 defPanel('staff', {
-  title: '員工', subs: [['list', '名單'], ['hire', '請人'], ['rota', '排班']],
+  title: '員工', subs: [['list', '名單'], ['rec', '建議聘請'], ['hire', '請人'], ['rota', '排班']],
   badge: function () { var q = G.s.staff.filter(function (p) { return p.quit; }).length; return q ? q + ' 人離職中' : ''; },
   render: function (sub) {
     var s = stShop(), r = G.view === 'ctl' ? G.cwk : G.wk;
@@ -118,6 +118,7 @@ defPanel('staff', {
         return '<p class="fine">辭職風險：' + (risk.length ? risk.map(function (p) { return h(p.name); }).join('、') + '（排咗喺最頂，卡上面寫咗原因）' : '暫時冇人高風險') + '</p>';
       })() +
       s.staff.slice().sort(function (a, b) { var qa = typeof quitRisk === 'function' && a.role !== 'owner' && !a.temp ? quitRisk(s, a).lv >= 2 : false, qb = typeof quitRisk === 'function' && b.role !== 'owner' && !b.temp ? quitRisk(s, b).lv >= 2 : false; return (qb ? 1 : 0) - (qa ? 1 : 0); }).map(function (p) { return staffCard(p, r); }).join('');
+    if (sub === 'rec') return typeof recHTML === 'function' ? recHTML() : '';
     if (sub === 'hire') return typeof hireHTML === 'function' ? hireHTML() : '';
     if (sub === 'rota') return typeof rotaHTML === 'function' ? rotaHTML() : '';
     return '';
