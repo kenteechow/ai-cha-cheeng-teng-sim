@@ -1780,11 +1780,23 @@ function allocate(workers, need) {
 }
 function softServe(u, pat) { var x = u / pat; return 1 / Math.pow(1 + Math.pow(x, 6), 1 / 6); }
 
+/* 玩家請咗嘅人：下星期一開工（v0.19；以前週尾先入職，會遲多一個星期） */
+function hireStart(s) {
+  if (!s.hireQ) return;
+  var n = 0;
+  s.hireQ = s.hireQ.filter(function (h) {
+    if (!h.cv || h.at > s.week) return true;
+    var nh = hireInto(s, { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait }, false);
+    s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']); n++;
+    return false;
+  });
+  if (n) assignRest(s);
+}
 /* ── 一週 ── */
 function shopStep(s) {
   var rng = makeRng((s.seed * 7919 + s.week * 104729) >>> 0);
   var o = OPENING[s.op];
-  activatePending(s);
+  activatePending(s); hireStart(s);
   if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
   if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
@@ -2155,8 +2167,8 @@ function shopStep(s) {
   s.staff = s.staff.filter(function (p) { return !(p.quit && p.quit <= s.day + 7); });
   s.rel = (s.rel || []).filter(function (x) { return s.staff.some(function (p) { return p.id === x.a; }) && s.staff.some(function (p) { return p.id === x.b; }); });
   if (s.hireQ) s.hireQ = s.hireQ.filter(function (h) {
-    if (h.at > s.week) return true;
-    var nh = hireInto(s, h.cv ? { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait } : { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
+    if (h.cv || h.at > s.week) return true; /* 玩家請嘅人喺週頭入職（hireStart） */
+    var nh = hireInto(s, { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
     s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']);
     assignRest(s);
     return false;
@@ -7962,7 +7974,7 @@ onWeekStart = function () {
    · 只用玩家睇得到嘅資料（崗位、人工、返工時間、面試印象）；真正技術同另一樣特質唔可以用，亦唔可以喺介面透露。
    · 試行用另外幾組種子，唔會偷睇呢一局之後真係會發生乜；取平均，減少撞彩。
    · 結果放喺 REC（唔入 G、唔入存檔）；逐個人用 setTimeout 分批計，唔會卡住畫面。 */
-var REC_WEEKS = 13, REC_SEEDS = [101, 202, 303, 404, 505];
+var REC_WEEKS = 12, REC_SEEDS = [101, 202, 303, 404, 505];
 var REC_SKILL = { ft: 0.92, pt: 0.87 }; /* 應徵者技術嘅中間數（真正技術要做落先知） */
 var REC_MIN = 200; /* 每週多賺夠呢個數先叫「建議」，細過就當差唔多打和（示範估算） */
 var REC_AREA = { cook: 'K', bar: 'B', floor: 'F', cashier: 'F', captain: 'F', dish: 'D' };
@@ -7973,12 +7985,12 @@ function recKey(s) {
   return JSON.stringify(s, function (k, v) { return k === 'hist' || k === 'log' || k === 'months' || k === 'itemTot' || k === 'events' ? undefined : v; }) + JSON.stringify(G.cvRef || {});
 }
 function recTrim(s) { var x = cloneJ(s); x.cf = false; x.log = []; x.hist = (x.hist || []).slice(-4); return x; }
-/* 試行：頭一週未返工唔計，之後 12 週取平均 */
+/* 試行：下星期一開工，12 週取平均 */
 function recRun(base, hire, seed) {
   var x = cloneJ(base), p = 0, lost = 0, low = x.cash; x.seed = base.seed + seed;
   if (hire) x.hireQ = (x.hireQ || []).concat([hire]);
-  for (var i = 0; i < REC_WEEKS; i++) { var r = shopStep(x); low = Math.min(low, x.cash); if (i) { p += r.profit; lost += r.lost; } }
-  return { p: p / (REC_WEEKS - 1), lost: lost / (REC_WEEKS - 1), low: low };
+  for (var i = 0; i < REC_WEEKS; i++) { var r = shopStep(x); low = Math.min(low, x.cash); p += r.profit; lost += r.lost; }
+  return { p: p / REC_WEEKS, lost: lost / REC_WEEKS, low: low };
 }
 function recHire(s, c) { return { role: c.role, wage: c.wage, hourly: c.hourly, from: c.from, to: c.to, days: c.days, at: s.week, cv: { name: c.name, skill: REC_SKILL[c.type], trait: [c.trait[0]] } }; }
 /* 每週人工連強積金（同引擎一樣計） */

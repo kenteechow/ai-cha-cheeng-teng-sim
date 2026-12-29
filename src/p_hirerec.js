@@ -2,7 +2,7 @@
    · 只用玩家睇得到嘅資料（崗位、人工、返工時間、面試印象）；真正技術同另一樣特質唔可以用，亦唔可以喺介面透露。
    · 試行用另外幾組種子，唔會偷睇呢一局之後真係會發生乜；取平均，減少撞彩。
    · 結果放喺 REC（唔入 G、唔入存檔）；逐個人用 setTimeout 分批計，唔會卡住畫面。 */
-var REC_WEEKS = 13, REC_SEEDS = [101, 202, 303, 404, 505];
+var REC_WEEKS = 12, REC_SEEDS = [101, 202, 303, 404, 505];
 var REC_SKILL = { ft: 0.92, pt: 0.87 }; /* 應徵者技術嘅中間數（真正技術要做落先知） */
 var REC_MIN = 200; /* 每週多賺夠呢個數先叫「建議」，細過就當差唔多打和（示範估算） */
 var REC_AREA = { cook: 'K', bar: 'B', floor: 'F', cashier: 'F', captain: 'F', dish: 'D' };
@@ -13,12 +13,12 @@ function recKey(s) {
   return JSON.stringify(s, function (k, v) { return k === 'hist' || k === 'log' || k === 'months' || k === 'itemTot' || k === 'events' ? undefined : v; }) + JSON.stringify(G.cvRef || {});
 }
 function recTrim(s) { var x = cloneJ(s); x.cf = false; x.log = []; x.hist = (x.hist || []).slice(-4); return x; }
-/* 試行：頭一週未返工唔計，之後 12 週取平均 */
+/* 試行：下星期一開工，12 週取平均 */
 function recRun(base, hire, seed) {
   var x = cloneJ(base), p = 0, lost = 0, low = x.cash; x.seed = base.seed + seed;
   if (hire) x.hireQ = (x.hireQ || []).concat([hire]);
-  for (var i = 0; i < REC_WEEKS; i++) { var r = shopStep(x); low = Math.min(low, x.cash); if (i) { p += r.profit; lost += r.lost; } }
-  return { p: p / (REC_WEEKS - 1), lost: lost / (REC_WEEKS - 1), low: low };
+  for (var i = 0; i < REC_WEEKS; i++) { var r = shopStep(x); low = Math.min(low, x.cash); p += r.profit; lost += r.lost; }
+  return { p: p / REC_WEEKS, lost: lost / REC_WEEKS, low: low };
 }
 function recHire(s, c) { return { role: c.role, wage: c.wage, hourly: c.hourly, from: c.from, to: c.to, days: c.days, at: s.week, cv: { name: c.name, skill: REC_SKILL[c.type], trait: [c.trait[0]] } }; }
 /* 每週人工連強積金（同引擎一樣計） */

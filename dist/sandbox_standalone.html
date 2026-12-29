@@ -1780,11 +1780,23 @@ function allocate(workers, need) {
 }
 function softServe(u, pat) { var x = u / pat; return 1 / Math.pow(1 + Math.pow(x, 6), 1 / 6); }
 
+/* 玩家請咗嘅人：下星期一開工（v0.19；以前週尾先入職，會遲多一個星期） */
+function hireStart(s) {
+  if (!s.hireQ) return;
+  var n = 0;
+  s.hireQ = s.hireQ.filter(function (h) {
+    if (!h.cv || h.at > s.week) return true;
+    var nh = hireInto(s, { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait }, false);
+    s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']); n++;
+    return false;
+  });
+  if (n) assignRest(s);
+}
 /* ── 一週 ── */
 function shopStep(s) {
   var rng = makeRng((s.seed * 7919 + s.week * 104729) >>> 0);
   var o = OPENING[s.op];
-  activatePending(s);
+  activatePending(s); hireStart(s);
   if (s.aiOutage) for (var k in s.aiOutage) if (s.aiOutage[k] > 0) s.aiOutage[k]--;
   if (s.aiMaint === 'vendor') for (var tk in s.ai) if (s.ai[tk].lv) s.ai[tk].tw = s.week; /* 外判維護：每週調校 */
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
@@ -2155,8 +2167,8 @@ function shopStep(s) {
   s.staff = s.staff.filter(function (p) { return !(p.quit && p.quit <= s.day + 7); });
   s.rel = (s.rel || []).filter(function (x) { return s.staff.some(function (p) { return p.id === x.a; }) && s.staff.some(function (p) { return p.id === x.b; }); });
   if (s.hireQ) s.hireQ = s.hireQ.filter(function (h) {
-    if (h.at > s.week) return true;
-    var nh = hireInto(s, h.cv ? { name: h.cv.name, role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: h.cv.skill, trait: h.cv.trait } : { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
+    if (h.cv || h.at > s.week) return true; /* 玩家請嘅人喺週頭入職（hireStart） */
+    var nh = hireInto(s, { name: newName(s, rng), role: h.role, wage: h.wage, hourly: h.hourly, from: h.from, to: h.to, days: h.days, skill: 0.8 + rng() * 0.2, trait: [['手快', '穩陣', '口甜', '細心'][Math.floor(rng() * 4)], ['易遲到', '慢手', '想轉行', '怕 AI'][Math.floor(rng() * 4)]] }, false);
     s.log.push([s.day, nh.name + ' 返工（' + ROLES[nh.role].name + '）']);
     assignRest(s);
     return false;

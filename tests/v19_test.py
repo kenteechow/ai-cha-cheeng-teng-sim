@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pg.evaluate('() => document.querySelector("[data-act=recHire]").click()')
         ok(pg.evaluate('() => { var q = G.s.hireQ[0]; return q.cv.name + q.role + q.cv.type; }') == nm, '請錯人'); ready(pg)
         ok('等緊入職 1 人' in pg.evaluate(TXT), '冇計埋等緊入職'); ok(pg.evaluate('() => !REC.res.some(x => x.c.taken)'), '請咗嘅人仲喺建議')
-        ok(pg.evaluate('() => { beginWeek(); beginWeek(); var p = G.s.staff[G.s.staff.length - 1]; return G.wk.days.some(d => d.on.indexOf(p.id) >= 0); }'), '請咗嘅人冇返工')
+        ok(pg.evaluate('() => { beginWeek(); var p = G.s.staff[G.s.staff.length - 1]; return G.wk.days.some(d => d.on.indexOf(p.id) >= 0); }'), '請咗嘅人下星期冇返工')
         # 去崗位名單
         ready(pg); pg.evaluate('() => document.querySelector("#panel table.t [data-act=recGo][data-v=\\"cook:pt\\"]").click()')
         ok(pg.evaluate('() => PANEL.sub === "hire" && hireUI().role === "cook" && hireUI().type === "pt"'), '撳崗位去唔到名單')
