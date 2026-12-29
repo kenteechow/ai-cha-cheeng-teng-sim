@@ -145,7 +145,7 @@ function panelBack() {
 var PANEL_REL = {
   'biz:today': [['staff:rota', '排班'], ['space:seat', '座位'], ['ai:over', 'AI 部署']], 'biz:week': [['fin:month', '每月經營'], ['report:pay', '回本比較']],
   'biz:seg': [['plan:promo', '宣傳同優惠'], ['biz:regs', '熟客']], 'biz:regs': [['ai:earn', 'AI 熟客會員'], ['plan:price', '價錢']], 'biz:take': [['plan:take', '外賣設定']], 'biz:flow': [['report:pay', '回本比較'], ['ai:over', 'AI 部署']],
-  'staff:list': [['staff:rota', '排班'], ['staff:hire', '請人']], 'staff:hire': [['staff:rota', '排班'], ['report:pay', '回本比較']], 'staff:rota': [['staff:hire', '請人'], ['biz:today', '每個鐘']],
+  'staff:list': [['staff:rec', '建議聘請'], ['staff:rota', '排班'], ['staff:hire', '請人']], 'staff:rec': [['staff:rota', '排班'], ['staff:hire', '請人'], ['report:pay', '回本比較']], 'staff:hire': [['staff:rec', '建議聘請'], ['staff:rota', '排班'], ['report:pay', '回本比較']], 'staff:rota': [['staff:hire', '請人'], ['biz:today', '每個鐘']],
   'fin:month': [['biz:week', '本週收支'], ['report:vs', '你同隔籬']], 'fin:cash': [['fin:loan', '貸款']], 'fin:loan': [['fin:cash', '現金流']],
   'ai:over': [['report:pay', '回本比較'], ['ai:bill', 'AI 帳單']], 'ai:adv': [['report:pay', '回本比較']], 'ai:bill': [['fin:month', '每月經營']],
   'plan:price': [['menu:card', '菜牌'], ['biz:seg', '客群']], 'plan:promo': [['biz:seg', '客群']], 'plan:supply': [['menu:sales', '銷售表']], 'plan:hours': [['staff:rota', '排班']],

@@ -9,7 +9,7 @@ python3 tests/sandbox_smoke.py     # 沙盒：每個開局同分頁、捉錯、�
 python3 tests/game_smoke.py        # 遊戲：主選單、開局、推一個月、全部面板、參觀隔籬、夜晚、存檔、細畫面
 python3 tests/v03_test.py          # AI 部署（撳掣）、事件彈窗、經營策略自動、顧問、請人、限期任務、月結、年結
 python3 tests/v04_test.py          # 示範 13 步、三語還原、落手做冇殘留、冇 AI 牌子名
-# 之後每版各有一個：v041 v05 v051 v06 v07 v071 v081 v083 v09 v092_reach v10 v11 v12 v121 v122 v13 v14 v15 v16 v17（python3 tests/<名>_test.py）
+# 之後每版各有一個：v041 v05 v051 v06 v07 v071 v081 v083 v09 v092_reach v10 v11 v12 v121 v122 v13 v14 v15 v16 v17 v18 v19（python3 tests/<名>_test.py）
 python3 tests/run_all.py            # 全套同時跑（JOBS=3），寫 tests/logs/<名>.log，失敗自動重跑一次
 ```
 
@@ -29,3 +29,6 @@ python3 tests/run_all.py            # 全套同時跑（JOBS=3），寫 tests/lo
 - `balance_test` 冇裝設備，結果同 v0.17 一樣，所有開局有得救。
 - 瀏覽器測試逐個跑，唔好並行；`v18_test.py` 約 40 秒。
 - 2026-12-29 全套逐個跑過一次：`engine_test`、`balance_test`、`game_smoke`、`sandbox_smoke` 同 v03–v18 各版測試全部過（冇用 `run_all.py`）。`v14_test` 有一項過時檢查（v0.16 起同頁多咗「AI 模型」一組掣）已經改好。
+## v0.19 建議聘請
+- `v19_test.py` 可以分開跑：`open`、`hire`、`lang`、`size`（例如 `python3 tests/v19_test.py lang`）；唔寫就全部跑。
+- `v12_test` 嘅「B 開局加人應該唔回本」用當刻時間做種子，偶然會失敗（舊碼都係咁），重跑就得。

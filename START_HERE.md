@@ -2,7 +2,7 @@
 
 hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐廳邊啲工作、要幾錢、要幾耐、邊度一定要人把關、AI 接手之後啲人點。
 
-**而家版本：v0.18.0（2026-12-27；2026-12-29 補充診斷服務價錢）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
+**而家版本：v0.19.0（2026-12-29）。** 每版做咗乜睇 `docs/CHANGELOG.md`（最新喺最頂，有用戶原話）。
 
 ## 接手次序
 1. `AI_HANDOFF.md`：規則同陷阱（一定要睇）。
@@ -17,7 +17,7 @@ hoslab 用嚟拍片嘅非牟利經營模擬遊戲：AI 可以接手香港茶餐�
 pip install playwright && playwright install chromium   # 瀏覽器測試用
 python3 build.py                                         # 合併 src/ → dist/
 node tests/engine_test.js && node tests/balance_test.js
-python3 tests/v18_test.py                                # 每版各有一個，見 docs/BALANCE_AND_TESTING.md
+python3 tests/v19_test.py                                # 每版各有一個，見 docs/BALANCE_AND_TESTING.md
 ```
 - 瀏覽器測試一次只跑一個；唔好喺用戶部機跑 `tests/run_all.py`（會同時開幾個瀏覽器，用戶要求唔好）。
 - 遊戲：`dist/standalone.html`；沙盒：`dist/sandbox_standalone.html`。直接用瀏覽器開，要上網載 three.js r128（cdnjs）。測試用本機 `vendor/three.min.js`，唔使上網。
@@ -50,6 +50,7 @@ python3 tests/v18_test.py                                # 每版各有一個，
 | 每週保本 | `weekBase`、`renderGoal`（`p_ui.js`） |
 | 座位、廚房、設備 | `spaceFx`、`layoutGeom`、`kitPlace`（`p_layout.js`）；面板 `p_space.js` |
 | 請人、兼職、替更、排班 | `p_plan.js`（`HIRE_ROLES`、`tempHTML`、`rotaHTML`） |
+| 建議聘請 | `recStart`、`recEval`、`recHTML`、`recIdeal`（`p_hirerec.js`） |
 | 菜牌、銷售表 | `MENU`、`ADDON`、`menuBase`、`menuPrice`、`menuSell`（`p_menu.js`） |
 | 對照店 | `newControl`、`syncControl`、`controlPolicy`（`p_sim.js`） |
 | 沙盒 | `sbRender`、`lineChart`、`barChart`、`tornado`、`histogram` |

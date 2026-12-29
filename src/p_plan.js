@@ -187,11 +187,13 @@ ACT.hireRefresh = function () {
   G.cvRef[key] = (G.cvRef[key] || 0) + 1; delete G.cvs[key];
   logMsg('員工', '加推招聘廣告：' + HIRE_ROLES[u.role].name + (u.type === 'pt' ? '兼職' : '全職') + '，$' + REFRESH_COST, 'staff'); sfx('click'); renderPanel(true);
 };
-ACT.hire = function (b) {
-  var c = cvs()[+b.dataset.v]; if (!c || c.taken) return; c.taken = true;
+ACT.hire = function (b) { hireCv(cvs()[+b.dataset.v]); };
+/* 請人（「請人」同「建議聘請」共用） */
+function hireCv(c) {
+  if (!c || c.taken) return; c.taken = true;
   G.s.hireQ = (G.s.hireQ || []).concat([{ role: c.role, wage: c.wage, hourly: c.hourly, from: c.from, to: c.to, days: c.days, at: G.s.week, cv: c }]);
   logMsg('員工', '請咗 ' + c.name + '（' + HIRE_ROLES[c.role].name + (c.type === 'pt' ? '兼職' : '') + '），下星期返工', 'staff', true); renderPanel(true);
-};
+}
 /* 培訓現有員工兼任其他崗位（同員工卡「培訓」一樣，呢度一眼睇晒） */
 function trainHTML(s) {
   var rows = s.staff.filter(function (p) { return p.role !== 'owner' && !p.temp && !(p.quit && p.quit <= s.day + 7); }).map(function (p) {

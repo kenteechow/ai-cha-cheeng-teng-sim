@@ -609,9 +609,13 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 .plv { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 13px; }
 .plv.good { border-left-color: var(--cash-in); } .plv.bad { border-left-color: var(--cash-out); }
 @media (max-width: 860px) { .smflow { grid-template-columns: 1fr 1fr; } .plbs { grid-template-columns: 1fr; } }
+/* v0.19 建議聘請 */
+.rcw { flex-wrap: wrap; } .rcw > :last-child { margin-left: auto; } .rcw { justify-content: flex-start; }
+.rcp { color: var(--cash-in); } .mini .rcp, .mini .neg { font-size: 12px; }
+.pbody h4.rch { margin: 4px 0 0; }
 </style></head><body class=""><div class="sb" id="sb"></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.18.0';
+var VERSION = 'v0.19.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
