@@ -28,3 +28,4 @@ python3 tests/run_all.py            # 全套同時跑（JOBS=3），寫 tests/lo
 - 核對鏡頭約 +$600、智能磅約 +$190、電力監察約 +$220、溫度探頭約 +$20（當保險）。A 一人冰室用智能磅係蝕（−$15）。
 - `balance_test` 冇裝設備，結果同 v0.17 一樣，所有開局有得救。
 - 瀏覽器測試逐個跑，唔好並行；`v18_test.py` 約 40 秒。
+- 2026-12-29 全套逐個跑過一次：`engine_test`、`balance_test`、`game_smoke`、`sandbox_smoke` 同 v03–v18 各版測試全部過（冇用 `run_all.py`）。`v14_test` 有一項過時檢查（v0.16 起同頁多咗「AI 模型」一組掣）已經改好。
