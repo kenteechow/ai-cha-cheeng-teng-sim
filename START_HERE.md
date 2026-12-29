@@ -40,6 +40,8 @@ python3 tests/game_smoke.py                              # 其餘見 docs/BALANC
 | hoslab 服務展示 | `HOS_SVC`、`CTA`、`customStart`、`diagStart`、`cardDraw`、`maintHTML`、`CH3`、`openBrand`（`p_hos.js`）；QR `p_qr.js` |
 | AI 模型、單據流、遣散費、保險、財務預測 | `modelHTML`、`orderSteps`、`severance`、`claimPay`、`fcData`（`p_real.js`） |
 | 落雨 | `rainOf`、`rainOverlap`（`p_engine.js`）；`rainBuild`、`rainFrame`（`p_rain.js`） |
+| 智能設備、剩菜鏡頭 | `smFx`、`smPlate`、`plateTruth`、`plateRead`、`smBuy`（`p_smart.js`）；`smartHTML`、`plateHTML`、`smart3D`（`p_smartui.js`） |
+| 畫質自動調節 | `gfxApply`、`gfxMeasure`（`p_gfx.js`） |
 | 拍片工具 | `filmToggle`、`filmStart`、`filmOverlay`（`p_film.js`） |
 | AI 維護同模型（引擎） | `AI_MAINT`、`AI_MODEL`、`aiDrift`、`aiQual`、`aiCount`（`p_engine.js`） |
 | 每週保本 | `weekBase`、`renderGoal`（`p_ui.js`） |

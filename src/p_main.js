@@ -4,7 +4,7 @@ function buildWorld(s) {
   if (!W3.ready) return;
   var keep = [W3.hemi, W3.sun, W3.sun.target, W3.amb];
   W3.scene.children.slice().forEach(function (c) { if (keep.indexOf(c) < 0) W3.scene.remove(c); });
-  W3.signs = []; W3.lamps = []; W3.pickables = []; W3.flames = []; W3.shopLights = []; W3.shopFill = []; W3.winLit = [];
+  W3.signs = []; W3.lamps = []; W3.pickables = []; W3.flames = []; W3.shopLights = []; W3.winLit = [];
   STREET.cars = []; STREET.walkers = []; STREET.twoDishDone = false;
   var L = buildShop(s);
   W3.laySig = JSON.stringify(s.shop.layout);

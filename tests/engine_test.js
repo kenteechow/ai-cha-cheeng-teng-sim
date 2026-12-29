@@ -51,5 +51,21 @@ var s5 = newShop('A', 1); s5.cash = 100; var d5 = deployAI(s5, 'ord', 3); ok(!d5
 var rc = runSim('B', 'allL3', 2, 20, { control: true }); ok(DEPTS.every(function (d) { return lvOf(rc.c, d.id) === 0; }), '對照店唔應該有 AI');
 ok(rc.c.priceIdx === rc.s.priceIdx && rc.c.shop.open.to === rc.s.shop.open.to, '對照店要跟玩家嘅非 AI 決定');
 
-console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（11 組）');
+/* 12. v0.18 智能設備：冇裝＝舊行為；裝咗對得上數；鏡頭會估錯；估錯做錯有代價 */
+(function () {
+  function yr(op, sd, f, w) { var s = newShop(op, sd), p = 0; s.cash = 1e6; if (f) f(s); for (var i = 0; i < (w || 26); i++) { var r = shopStep(s), t = 0; p += r.profit; for (var k in r.items) t += r.items[k].food; ok(Math.abs(t - r.food * (r.revDine + r.revTake) / Math.max(1, r.rev)) < r.food * 0.02 + 1, '逐款食材同總食材對唔上'); } return p; }
+  ok(yr('B', 5) === yr('B', 5, function (s) { s.sm = { eq: {}, act: {}, own: {} }; }), '冇裝設備但結果變咗');
+  var s = newShop('B', 5), c0 = smBuy(s, 'pass', true); ok(c0 === SMART.pass.hw && smBuy(s, 'pass', false) === -c0, '未裝好取消應該全數退');
+  smBuy(s, 'pass', true); shopStep(s); ok(smBuy(s, 'pass', false) === 0 && smBuy(s, 'pass', true) === 0, '裝好咗拆走唔退錢、裝返唔使再俾');
+  var s1 = newShop('B', 9); smBuy(s1, 'pass', true); smPlateSet(s1, 'diy'); s1.cf = false; var s2 = cloneJ(s1); s1.cf = true;
+  for (var i = 0; i < 6; i++) { stepWithLedger(s1); stepWithLedger(s2); } ok(Math.abs(s1.cash - s2.cash) < 1e-6, '計智能設備淨影響改咗真實狀態');
+  function acc(t, ask) { var y = 0, n = 0; for (var sd = 1; sd <= 80; sd++) { var x = newShop('B', sd); x.sm = { eq: {}, act: {}, own: {}, ask: ask, plate: { t: t, at: 0, since: 0 } }; MENU.forEach(function (m) { if (m.kind !== 'set' || m.req) return; var T = plateTruth(x, m.id); if (T.c === 'ok') return; n++; if (plateRead(x, m.id, 3).guess === T.c) y++; }); } return y / n; }
+  var a1 = acc('cctv', false), a2 = acc('diy', false), a3 = acc('pro', false), a4 = acc('diy', true);
+  ok(a1 < a2 && a2 < a3 && a3 < 0.95, '鏡頭準確度次序唔啱或者太準：' + [a1, a2, a3]); ok(a4 > a2 + 0.08, '問客冇令判斷準啲：' + a2 + ' → ' + a4);
+  var FIT = { big: 'less', taste: 'fix', eld: 'opt', rush: 'box' };
+  function plan(all) { return function (x) { smPlateSet(x, 'diy'); MENU.forEach(function (m) { var c = plateTruth(x, m.id).c; if (m.kind === 'set' && c !== 'ok') plateSetAct(x, m.id, all || FIT[c]); }); }; }
+  var g = 0, b = 0, z = 0; [5, 6].forEach(function (sd) { g += yr('B', sd, plan()); b += yr('B', sd, plan('less')); z += yr('B', sd); });
+  ok(g > z && b < z, '做啱應該賺、全部亂減份量應該蝕：' + [g - z, b - z].map(Math.round));
+})();
+console.log(fails.length ? 'FAIL\n' + fails.join('\n') : 'OK engine_test v0.1.0（12 組）');
 process.exit(fails.length ? 1 : 0);

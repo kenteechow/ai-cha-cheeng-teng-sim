@@ -203,7 +203,7 @@ function neighborShop(parent, x, z, nb, w, opp, seed) {
   if (seed % 2 === 0) vxSign(g, nb.name.slice(0, 4), 0.55, 1.9, 0.2, w / 2 - 0.5, 4.8, 0.9, { bg: nb.bg, fg: nb.fg, vertical: true, w: 96, h: 384, ry: Math.PI / 2 });
   if (nb.inside !== 'empty') { vxBox(g, 0.6, 0.85, 0.06, '#f2f2f2', -w / 2 + 0.8, 0, 0.9, { ry: 0 }); vxBox(g, 0.6, 0.85, 0.06, '#f2f2f2', -w / 2 + 0.8, 0, 1.15); } /* A 字牌（企正） */
   else { vxBox(g, w - 0.3, 3.3, 0.08, '#9ea3a7', 0, 0, -0.05); for (var r = 0; r < 18; r++) vxBox(g, w - 0.3, 0.02, 0.1, '#7f8488', 0, 0.15 + r * 0.18, -0.02); } /* 落咗閘 */
-  var lt = new THREE.PointLight('#fff4e0', 0, 7); lt.position.set(0, 3.2, -3); g.add(lt); (W3.shopFill || (W3.shopFill = [])).push(lt);
+  /* v0.18：以前每間鄰舖有盞亮度長期係 0 嘅 PointLight，冇光但每幀照計，已拎走 */
   g.userData.nb = nb; g.userData.w = w;
   return g;
 }

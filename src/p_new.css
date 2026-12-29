@@ -553,3 +553,23 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 
 /* ── v0.17 落雨 ── */
 .tl-name .rainc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--series-1) 26%, transparent); color: var(--text-primary); white-space: nowrap; cursor: help; }
+
+/* ── v0.18 智能設備同剩菜報告 ── */
+.smflow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.smflow > div { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 9px; background: var(--surface-2); font-size: 12.5px; border-top: 3px solid var(--series-1); }
+.smflow > div.hu { border-top-color: var(--cash-in); }
+.smflow i { font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
+.plg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.plf { margin: 0; } .plf svg { width: 100%; height: auto; display: block; }
+.plf .pbx { fill: none; stroke: #1fbf6b; stroke-width: 1.6; } .plf text { font-size: 9.5px; font-weight: 700; fill: #0f7a43; paint-order: stroke; stroke: #fff; stroke-width: 2.4px; }
+.plf figcaption { display: flex; flex-direction: column; font-size: 12.5px; margin-top: 4px; }
+.stats.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 860px) { .stats.four { grid-template-columns: 1fr 1fr; } }
+.plh { font-size: 14px; margin: 14px 0 6px; }
+.plbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.plb { font-size: 12px; display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; }
+.plb i { grid-column: 1 / -1; grid-row: 2; height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; } .plb em { display: block; height: 100%; background: var(--series-1); }
+.plai { margin: 6px 0; }
+.plv { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 13px; }
+.plv.good { border-left-color: var(--cash-in); } .plv.bad { border-left-color: var(--cash-out); }
+@media (max-width: 860px) { .smflow { grid-template-columns: 1fr 1fr; } .plbs { grid-template-columns: 1fr; } }

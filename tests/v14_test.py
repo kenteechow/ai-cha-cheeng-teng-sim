@@ -62,7 +62,7 @@ with sync_playwright() as p:
         # AI 維護：預設冇人理；效果跌咗入待處理
         ok(pg.evaluate('() => G.s.aiMaint') == 'none', f'{W} 遊戲預設唔係冇人理')
         pg.evaluate('() => { G.s.ai.ord = { lv: 2, prev: 2, since: G.s.week - 30 }; TODO.at = 0; openPanel("ai", "maint"); }'); time.sleep(0.3)
-        ok(pg.locator('#panel .segp button').count() == 3, f'{W} 維護冇分段掣')
+        ok(pg.locator('#panel [data-act=aiMaint]').count() == 3, f'{W} 維護冇分段掣')
         ok('%' in pg.locator('#panel .pbody').inner_text(), f'{W} 維護冇寫每個崗位效果')
         if W == 1440: shot(pg, 'v014_maint')
         ok(any('冇人維護' in x['text'] for x in pg.evaluate('() => todoItems(true)')), f'{W} 效果跌咗冇入待處理')

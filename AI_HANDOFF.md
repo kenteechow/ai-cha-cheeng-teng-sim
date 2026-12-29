@@ -43,3 +43,8 @@
 30. 新事件可以喺後載模組 `EVENTS.push(...)`；`when`、`vars`（最少三個版本）、`ai`、`choices` 照舊格式。
 31. 落雨由引擎決定（`rainOf` 純函數，唔可以改用引擎 `rng`，否則所有舊結果次序會變）。畫面只睇逐日紀錄 `rec.rain`，唔好自己再擲。
 32. 雨粉只落喺街（z 0–16.6）；改街道闊度要同時改 `RAIN.box` 同 `cz`。慢機（swiftshader 約每秒一幀）測試要自己行 `rainFrame` 幾次，唔好靠等。
+33. 智能設備狀態全部喺 `s.sm`（可選；冇就同以前完全一樣，`engine_test` 第 12 組會查）。設備生效週用 `at`，唔好直接改效果；3D 只畫 `at` 到咗嘅。
+34. `plateTruth` 係玩家睇唔到嘅真相，介面唔可以直接顯示；只可以經 `plateRead`（有雜訊）、樓面問客同三星期後嘅結果講。
+35. 改 `PLATE_ACT` 之後要確認「做啱賺、全部亂減份量蝕」（`engine_test` 第 12 組），唔係就冇咗判斷意義。
+36. 加 PointLight 之前諗清楚：Lambert 每盞燈每幀都計，亮度 0 都計。畫質分級喺 `p_gfx.js`，佢包住 `render3D`、`buildWorld`、`openSettings`，要排喺 GAME 最尾。
+37. 瀏覽器測試逐個跑，唔好並行（用戶要求）。`game_smoke_lib` 會放慢主循環（約 15 幀）、每 3 秒先真畫一次、用低畫質；要驗每幀畫面（錄片）就用 `open_game(..., render_ms=0)`，要靚圖就設環境變數 `GFX=hi`。

@@ -166,3 +166,11 @@ AI 社交媒體 L2 以上：老闆自己出嘅帖效果 ×1.25、出帖時間 �
 ## v0.17 落雨
 - 每月雨日（≥0.1 毫米）用天文台 1991–2020 月平均嘅約數：1 月 6、2 月 9、3 月 11、4 月 12、5 月 15、6 月 19、7 月 18、8 月 17、9 月 15、10 月 8、11 月 6、12 月 5 日；遊戲取六成做「明顯影響生意」嘅雨（示範估算，未逐個數核對）。
 - 落雨對客量嘅影響：示範估算，可以用 `docs/INTERVIEW.md` 問老闆校正。
+## v0.18 智能設備
+- 商用廚餘鏡頭：Orbisk 平均每年約 €7,000，包軟件同支援（聯合國糧農組織 AgriTech Observatory：https://agritechobservatory.review.fao.org/es/orbisk ）；遊戲折合每月約 HK$5,300（示範換算）。
+- 點解剩嘢：英國 WRAP 2022 年調查，約 48% 話係因為份量（https://wrap.org.uk/media-centre/press-releases/portion-size-main-reason-plate-waste-when-we-eat-out ）。所以遊戲將「份量」設做最常見原因，但唔係唯一。
+- 滿意度同剩菜有關但唔等同：有餐廳研究話食物質素同滿意度會影響剩菜（https://dergipark.org.tr/en/download/article-file/3211962 ）。
+- 影像估剩菜準確度，研究之間差好遠：大學飯堂研究用像素比例，個別食物約 90%（https://arxiv.org/pdf/2507.14662 ）；另有研究直接偵測嘅召回率只有約三成。遊戲取中間，仲加咗「唔知點解剩」嘅誤差。
+- 雪櫃溫度探頭：市面有約 US$129 起、冇月費嘅款（https://www.fireboard.com/beacon/ ）；遊戲一套 $1,200 係示範估算。
+- 閉路電視私隱：私隱專員公署 2025-10-27 更新指引，講必要性、相稱性、清晰告示、保存期限（https://www.pcpd.org.hk/english/news_events/media_statements/press_20251027.html ）。
+- 核對鏡頭、智能磅、電力監察嘅價錢同效果、減份量對體驗分嘅影響：示範估算。

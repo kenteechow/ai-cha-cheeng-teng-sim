@@ -8,7 +8,7 @@ def ok(c, m):
     if not c: fails.append(m)
 TMP = tempfile.gettempdir()
 with sync_playwright() as p:
-    b, pg = open_game(p, 1440, 900)
+    b, pg = open_game(p, 1440, 900, render_ms=0)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.evaluate('() => { startGame("B"); var k = 0; while (G.modal && k++ < 5) nextModal(); NOPOP = true; G.noRandEv = true; G.paused = true; G.s.ai.ord = { lv: 2, prev: 2, since: G.s.week - 10 }; }')
     time.sleep(0.5)

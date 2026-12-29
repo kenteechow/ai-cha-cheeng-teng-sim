@@ -1,20 +1,23 @@
 """遊戲 smoke test：主選單、開局、推時間、開晒面板、參觀隔籬、存檔。three.js 由本機供應（工作區連唔到 cdnjs）。
 用法：python3 tests/game_smoke.py [快：只截少量圖]"""
 import sys, os, time, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
+from game_smoke_lib import THROTTLE, RENDER_MS, SLOW_RAF, shot as _shot
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = 'file://' + os.path.join(ROOT, 'dist', 'standalone.html')
 THREE = os.environ.get('THREE_JS') or os.path.join(ROOT, 'vendor', 'three.min.js')  # three.js r128（MIT），測試唔使上網
 SHOTS = os.path.join(ROOT, 'shots'); VER = os.environ.get('VER', 'v020')
 errs = []
-def shot(pg, name): pg.screenshot(path=os.path.join(SHOTS, '%s_%s.png' % (VER, name)))
+def shot(pg, name): _shot(pg, '%s_%s' % (VER, name))
 def page(b, w, h, scheme='dark'):
     pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=scheme); pg.set_default_timeout(120000)
     pg.route('**/three.min.js', lambda r: r.fulfill(path=THREE, content_type='application/javascript'))
     pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
-    pg.add_init_script('window.NOPOP_INIT = 1; try{localStorage.clear()}catch(e){}')
+    pg.add_init_script('window.NOPOP_INIT = 1; try{localStorage.clear()}catch(e){}'); pg.add_init_script(SLOW_RAF)
     pg.goto(URL); pg.wait_for_function('window.G && document.querySelector("#title .op")', timeout=60000)
+    pg.evaluate(THROTTLE, RENDER_MS)
     return pg
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])

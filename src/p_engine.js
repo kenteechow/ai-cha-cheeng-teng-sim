@@ -239,7 +239,7 @@ function shopStep(s) {
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
 
   var r = {
-    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */,
+    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */ + smWeekly(s) /* v0.18 智能設備月費 */,
     aifee: aiFeeWeek(s), aierr: 0, cust: 0, dine: 0, take: 0, lost: 0, demand: 0, slot: {}, bottle: {}, uMax: 0, wait: 0,
     needMin: { K: 0, B: 0, F: 0, D: 0 }, adminH: 0, ownerH: 0, otH: 0, errs: 0, segServed: {}, segLost: {}, regsLost: 0, regsSaved: 0, regsNew: 0,
     platOrders: 0, ownOrders: 0, corpOrders: 0, closed: 0, notes: [], days: []
@@ -303,6 +303,7 @@ function shopStep(s) {
   if (s.shop.kitNext) { s.shop.kit = s.shop.kitNext; delete s.shop.kitNext; }
   if (s.shop.eqNext) { s.shop.eq = s.shop.eqNext; delete s.shop.eqNext; }
   var SP = spaceFx(s); r.trust = SP.trust; /* 廚房、設備、打包位 */
+  var SMF = smFx(s); /* v0.18 智能設備：冇裝就全部係 1 */
   /* 替更：上星期嘅走咗；今星期嘅（tempsNext）加入，只返指定嗰日 */
   s.staff = s.staff.filter(function (p) { return !p.temp; });
   (s.tempsNext || []).forEach(function (t) {
@@ -460,7 +461,7 @@ function shopStep(s) {
       rec.slot[sl.id] = { d: dSum, s: served, u: u, bt: bt, plat: platS, own: ownS, corp: corpS, from: from, to: to, rev: r.revDine + r.revTake + r.revCorp - slotRev0 };
       r.dine += served; r.take += platS + ownS; r.lost += dSum - served + (takeO - platS - ownS);
       r.demand += dSum + takeO;
-      r.errs += served * errRate;
+      r.errs += served * errRate * SMF.err;
       for (var tk = 0; tk < 4; tk++) r.needMin[TASKS[tk]] += need[TASKS[tk]];
       var so = r.slot[sl.id]; so.d += dSum; so.s += served; so.u += u * dSum; so.n += dSum;
       r.bottle[bt] = (r.bottle[bt] || 0) + dSum;
@@ -476,13 +477,14 @@ function shopStep(s) {
   r.rev = r.revDine + r.revTake + r.revCorp;
   r.cust = r.dine + r.take;
   /* 食材通脹：統計處 2026 年第二季食肆購貨同比 +2.5%，收益只 +0.4%（遊戲按每年 2.5% 慢慢加） */
-  var foodRate = FOOD_BASE * (1 + 0.025 * s.week / 52) * TUNE.food * (1 + fxv(s, 'waste', FX.waste)) * SUPPLIER[s.supplier].mult * fxv(s, 'buy', FX.buy) * SP.food;
+  var foodRate = FOOD_BASE * (1 + 0.025 * s.week / 52) * TUNE.food * (1 + fxv(s, 'waste', FX.waste)) * SUPPLIER[s.supplier].mult * fxv(s, 'buy', FX.buy) * SP.food * SMF.food;
   r.food = r.rev * foodRate + r.errs * 18; /* 落錯單要重做 */
   r.foodRate = foodRate;
   menuCost(r, r.food * (r.revDine + r.revTake) / Math.max(1, r.rev));
+  var plateExp = smPlate(s, r); /* v0.18 按剩菜改咗做法 */
   s.itemTot = s.itemTot || {}; for (var ik in r.items) { var it = s.itemTot[ik] || (s.itemTot[ik] = { q: 0, rev: 0, food: 0 }); it.q += r.items[ik].q; it.rev += r.items[ik].rev; it.food += r.items[ik].food; }
   var openDays = 7 - r.closed;
-  r.util = (wk(s.shop.utilBase) * (0.35 + 0.65 * openDays / 7) + wk(SP.power)) * fxv(s, 'power', FX.power); /* SP.power：加咗嘅設備每月電費 */
+  r.util = (wk(s.shop.utilBase) * (0.35 + 0.65 * openDays / 7) + wk(SP.power)) * fxv(s, 'power', FX.power) * SMF.util; /* SP.power：加咗嘅設備每月電費 */
   /* 人工 */
   var wageW = 0, mpfW = 0, ownerH = 0;
   s.staff.forEach(function (p) {
@@ -513,7 +515,7 @@ function shopStep(s) {
   if (qrOn && s.qr === 'forced') exp -= 14 * eldShare;
   if (voice) exp += 2; if (L.crm >= 2) exp += 1;
   if (s.priceIdx > 1) exp -= (s.priceIdx - 1) * 40;
-  exp += layoutExp(s) + SP.exp;
+  exp += layoutExp(s) + SP.exp + plateExp;
   r.exp = clamp(exp, 0, 100);
   var dineAll = 0; SEGS.forEach(function (g) { dineAll += r.segServed[g.id]; });
   s.tourShare = r.tourShare = dineAll ? r.segServed.tour / dineAll : 0;
@@ -540,7 +542,8 @@ function shopStep(s) {
   /* ── 衛生同巡查 ── */
   var dishU = (r.bottle.D || 0) / Math.max(1, r.dine), kU = (r.bottle.K || 0) / Math.max(1, r.dine);
   s.hyg = clamp(s.hyg + ((capt.length ? 80 : 74) + SP.hyg - s.hyg) * 0.15 - (r.uMax > 1.3 ? 1.5 : 0) - dishU * 5 - kU * 1.5 + (rng() - 0.5) * 3, 0, 100);
-  if (rng() < 0.015) { var spoil = L.hyg >= 2 ? 500 : 3000; r.misc += spoil; r.notes.push('雪櫃故障，損失 $' + spoil); }
+  if (rng() < 0.015) { var spoil = SMF.temp ? 300 : L.hyg >= 2 ? 500 : 3000; r.misc += spoil; r.notes.push('雪櫃故障，損失 $' + spoil + (SMF.temp ? '（溫度探頭即刻響，及時搬咗貨）' : '')); }
+  if (smPrivacy(s)) { s.rep = clamp(s.rep - 3, 0, 100); r.misc += 1500; r.notes.push('私隱投訴'); }
   if (s.supplier === 'grey' && rng() < 0.012) { addDemerit(s, 10, '來歷不明凍肉'); s.rep = clamp(s.rep - 12, 0, 100); r.notes.push('平價貨被揭發'); }
   if (rng() < 0.1) {
     var pV = clamp((75 - s.hyg) / 50, 0.03, 0.8) * fxv(s, 'hyg', FX.hygViol);
@@ -664,6 +667,7 @@ function stepWithLedger(s) {
   function strip(x, kind) { DEPTS.forEach(function (d) { if (!kind || d.kind === kind) { x.ai[d.id] = { lv: 0, prev: 0, since: -99 }; } }); x.pending = []; }
   strip(noAll); strip(noTime, 'time'); strip(noEarn, 'earn'); strip(noCut, 'cut');
   var rA = shopStep(noAll), rT = shopStep(noTime), rE = shopStep(noEarn), rC = shopStep(noCut);
+  var rS = null; if (smAny(s)) { var noSm = cloneJ(base); delete noSm.sm; rS = shopStep(noSm); } /* v0.18 同一個星期、冇智能設備會點 */
   var r = shopStep(s);
   var needH = function (x) { return (x.needMin.K + x.needMin.B + x.needMin.F + x.needMin.D) / 60 + x.adminH; };
   /* 節省時間組：按每位客計，同一班客少咗幾多鐘 */
@@ -675,6 +679,7 @@ function stepWithLedger(s) {
     fee: r.aifee, setup: setupAmort, err: r.aierr,
     net: r.profit - rA.profit - setupAmort, noAI: { profit: rA.profit, rev: rA.rev, cust: rA.cust, exp: rA.exp, ownerH: rA.ownerH, wait: rA.wait, lost: rA.lost }
   };
+  if (rS) { r.smNet = r.profit - rS.profit; r.smExp = r.exp - rS.exp; s.hist[s.hist.length - 1].smNet = r.smNet; }
   s.hist[s.hist.length - 1].led = led;
   r.led = led;
   return { r: r, led: led };

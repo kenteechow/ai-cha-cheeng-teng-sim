@@ -20,7 +20,7 @@ var PB = { week: -1, rows: null };
 function payHTML() {
   var s = G.s;
   if (PB.week !== s.week || PB.op !== s.op || !PB.rows) { PB.rows = paybackRun(s, 12); PB.week = s.week; PB.op = s.op; }
-  var go = { AI: 'ai', '裝修': 'space', '人手': 'staff' }, sub = { AI: 'over', '裝修': 'kitchen', '人手': 'hire' };
+  var go = { AI: 'ai', '裝修': 'space', '人手': 'staff', '設備': 'space' }, sub = { AI: 'over', '裝修': 'kitchen', '人手': 'hire', '設備': 'smart' };
   var mx = Math.max.apply(null, PB.rows.map(function (x) { return Math.abs(x.net); }).concat([1]));
   var rows = PB.rows.map(function (x) {
     var w = Math.min(50, Math.abs(x.net) / mx * 50);

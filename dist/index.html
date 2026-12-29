@@ -589,9 +589,29 @@ body.film #hud, body.film #panel, body.film #pops, body.film #bubble { display: 
 
 /* ── v0.17 落雨 ── */
 .tl-name .rainc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--series-1) 26%, transparent); color: var(--text-primary); white-space: nowrap; cursor: help; }
+
+/* ── v0.18 智能設備同剩菜報告 ── */
+.smflow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.smflow > div { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 9px; background: var(--surface-2); font-size: 12.5px; border-top: 3px solid var(--series-1); }
+.smflow > div.hu { border-top-color: var(--cash-in); }
+.smflow i { font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
+.plg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.plf { margin: 0; } .plf svg { width: 100%; height: auto; display: block; }
+.plf .pbx { fill: none; stroke: #1fbf6b; stroke-width: 1.6; } .plf text { font-size: 9.5px; font-weight: 700; fill: #0f7a43; paint-order: stroke; stroke: #fff; stroke-width: 2.4px; }
+.plf figcaption { display: flex; flex-direction: column; font-size: 12.5px; margin-top: 4px; }
+.stats.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 860px) { .stats.four { grid-template-columns: 1fr 1fr; } }
+.plh { font-size: 14px; margin: 14px 0 6px; }
+.plbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.plb { font-size: 12px; display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; }
+.plb i { grid-column: 1 / -1; grid-row: 2; height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; } .plb em { display: block; height: 100%; background: var(--series-1); }
+.plai { margin: 6px 0; }
+.plv { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 13px; }
+.plv.good { border-left-color: var(--cash-in); } .plv.bad { border-left-color: var(--cash-out); }
+@media (max-width: 860px) { .smflow { grid-template-columns: 1fr 1fr; } .plbs { grid-template-columns: 1fr; } }
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></head><body class="game"><div id="view"></div><div id="hud" hidden></div><div id="panel" class="glass" hidden></div><div id="toasts"></div><div id="title" hidden></div><div id="sbWrap" hidden><div class="sbback"><button class="pill" data-act="sbBack">返主選單</button></div><div class="sb" id="sb"></div></div><div id="pops"></div><div id="bubble" hidden></div><div id="fail" hidden></div><div id="modalWrap" hidden></div><script>/* ==== p_consts ==== */
 /* p_consts.js — 常數、日曆、隨機數。全部係全域變數。 */
-var VERSION = 'v0.17.0';
+var VERSION = 'v0.18.0';
 var START_UTC = Date.UTC(2027, 0, 4); /* 2027-01-04 星期一 */
 var DAY_MS = 86400000;
 
@@ -1378,6 +1398,152 @@ function menuCost(r, foodAll) {
   for (k in r.items) { var o = r.items[k]; o.food = o.rev * MENU_BY[k].cost * f; }
 }
 
+/* ==== p_smart ==== */
+/* p_smart.js — v0.18 智能設備（軟硬件配合）：引擎部分，純計算、唔掂 DOM。
+   狀態 s.sm（可選；冇設定＝舊行為，沙盒同平衡測試唔變）：
+     s.sm = { eq: { temp: 生效週, … }, plate: { t: 'cctv'|'diy'|'pro', at: 生效週, since: 第一次裝嗰週 }, ask: true/false, own: { 買過嘅硬件 }, act: { 菜 id: { a: 做法, w: 生效週 } } }
+   隱藏真相：每款菜剩得多嘅真正原因由種子預先定（plateTruth）；鏡頭同軟件只見到有雜訊嘅訊號（plateRead），會估錯。
+   唔用引擎 rng（唔影響舊嘅隨機次序）；所有效果、價錢冇來源嘅都係示範估算。 */
+var SMART = {
+  temp: { name: '雪櫃溫度探頭', hw: 1200, m: 0, wk: 0, kind: 'cut', flow: ['每個雪櫃一粒探頭', '溫度升過 4°C 就響電話', '老闆或者當值搬貨、叫人整', '雪櫃壞少蝕貨'], pros: ['雪櫃故障嘅損失由約 $3,000 減到約 $300'], cons: ['一年壞唔到一次，回本慢；當係買保險'] },
+  pass: { name: '出餐口核對鏡頭', hw: 7500, m: 400, wk: 0, kind: 'cut', flow: ['出餐口向下鏡頭', '認碟上面係乜，對返張單', '唔啱就響，樓面望一眼先出', '少出錯餐'], pros: ['出錯餐少四成：少重做、體驗分高啲'], cons: ['睇唔到「走青」「少甜」；湯水、外賣盒冚咗就認唔到'] },
+  scale: { name: '入貨智能磅', hw: 1800, m: 0, wk: 65, kind: 'cut', flow: ['收貨磅連電話', '自動對送貨單，記低短秤', '收貨嗰個人磅貨、同供應商傾', '唔使俾多錢'], pros: ['查到短秤同開錯單：食材約少 0.6%'], cons: ['每朝要有人磅貨約 10 分鐘（已計入成本）'] },
+  plug: { name: '電力監察', hw: 2400, m: 0, wk: 0, kind: 'cut', flow: ['電箱加感應夾', '搵出收舖後仲著緊嘅機', '收舖嗰個人熄返', '電費少啲'], pros: ['水電約少 3%；已經用 AI 慳電 L2 就只少約 1%'], cons: ['要有人跟住去熄，冇人理就冇用'] }
+};
+var SMART_ORDER = ['temp', 'pass', 'scale', 'plug'];
+/* 剩菜鏡頭三種做法。pro 參考 Orbisk 平均年費約 €7,000（聯合國糧農組織 AgriTech Observatory），折合每月約 HK$5,300 */
+var PLATE_TIER = {
+  cctv: { name: '用返現有閉路電視', hw: 1500, m: 300, noise: 0.26 },
+  diy: { name: '收碟位向下鏡頭', hw: 5800, m: 350, noise: 0.13 },
+  pro: { name: '商用廚餘鏡頭連磅', hw: 0, m: 5300, noise: 0.05 }
+};
+var PLATE_ASK_WK = 130; /* 樓面收碟問一句：每週約 2 個鐘人手 */
+/* 剩菜原因。sig＝[剩低嘅有幾多係飯麵, 食幾啖就停嘅比例, 喺最繁忙嗰段嘅比例] */
+var PLATE_CAUSE = {
+  big: { name: '份量太多', sig: [0.8, 0.12, 0.48], left: [0.24, 0.34] },
+  taste: { name: '味道或者口感有問題', sig: [0.32, 0.58, 0.5], left: [0.22, 0.34] },
+  eld: { name: '食得少嘅客多（早段、下午）', sig: [0.62, 0.2, 0.18], left: [0.17, 0.25] },
+  rush: { name: '客趕時間走', sig: [0.52, 0.28, 0.82], left: [0.17, 0.25] },
+  ok: { name: '正常', sig: [0.55, 0.15, 0.48], left: [0.05, 0.11] }
+};
+var PLATE_FLAG = 0.15; /* 剩多過 15% 先當「剩得多」 */
+/* 做法：food＝嗰款食材成本加減；exp＝食嗰款嘅客體驗加減（分）；left＝剩菜變幾多倍；box＝要打包盒嘅比例 */
+var PLATE_ACT = {
+  less: { name: '減份量一成', big: { food: -0.1, exp: 2, left: 0.45 }, taste: { food: -0.1, exp: -34, left: 0.85 }, eld: { food: -0.1, exp: -18, left: 0.7 }, rush: { food: -0.1, exp: -24, left: 0.85 }, ok: { food: -0.1, exp: -34, left: 0.7 } },
+  opt: { name: '落單問細份', big: { food: -0.05, exp: 4, left: 0.6 }, taste: { food: -0.01, exp: 0, left: 0.95 }, eld: { food: -0.05, exp: 8, left: 0.5 }, rush: { food: -0.02, exp: 1, left: 0.85 }, ok: { food: -0.01, exp: -1, left: 1 } },
+  fix: { name: '改做法試菜', once: 1200, big: { food: 0.01, exp: 0, left: 1 }, taste: { food: 0.01, exp: 18, left: 0.4 }, eld: { food: 0.01, exp: 0, left: 1 }, rush: { food: 0.01, exp: 0, left: 1 }, ok: { food: 0.01, exp: 0, left: 1 } },
+  box: { name: '主動問打包', box: 0.15, big: { food: 0, exp: 3, left: 0.75 }, taste: { food: 0, exp: 0, left: 1 }, eld: { food: 0, exp: 3, left: 0.75 }, rush: { food: 0, exp: 6, left: 0.5 }, ok: { food: 0, exp: 0, left: 1 } }
+};
+function smOn(s, k, week) { var a = s.sm && s.sm.eq && s.sm.eq[k]; return a != null && (week == null ? s.week : week) >= a; }
+function plateOn(s, week) { var p = s.sm && s.sm.plate; return !!p && (week == null ? s.week : week) >= p.at; }
+function smAny(s) { if (!s.sm) return false; if (s.sm.plate) return true; for (var k in s.sm.eq || {}) return true; for (var a in s.sm.act || {}) return true; return false; }
+/* 每週固定費用（月費、要人做嘅鐘） */
+function smWeekly(s) {
+  if (!s.sm) return 0; var c = 0;
+  SMART_ORDER.forEach(function (k) { if (smOn(s, k)) c += wk(SMART[k].m) + SMART[k].wk; });
+  if (plateOn(s)) { c += wk(PLATE_TIER[s.sm.plate.t].m); if (s.sm.ask) c += PLATE_ASK_WK; }
+  return c;
+}
+/* 對引擎嘅倍數；冇設備就全部係 1 */
+function smFx(s) {
+  return { err: smOn(s, 'pass') ? 0.6 : 1, food: smOn(s, 'scale') ? 0.994 : 1, util: smOn(s, 'plug') ? (lvOf(s, 'power') >= 2 ? 0.99 : 0.97) : 1, temp: smOn(s, 'temp') };
+}
+/* ── 每款菜嘅真相（玩家睇唔到） ── */
+var _plT = {};
+function plateTruth(s, id) {
+  var key = s.seed + '';
+  if (!_plT[key]) {
+    var R = makeRng((s.seed * 131 + 77) >>> 0), T = {}, quota = { big: 3, taste: 2, eld: 1, rush: 2 };
+    var L = MENU.filter(function (m) { return m.kind === 'set' && !m.req; });
+    for (var i = L.length - 1; i > 0; i--) { var j = Math.floor(R() * (i + 1)), x = L[i]; L[i] = L[j]; L[j] = x; }
+    L.forEach(function (m) {
+      var c = 'ok';
+      if (quota.eld && (m.slot === 'bf' || m.slot === 'tea') && m.fav && m.fav.eld) c = 'eld';
+      else if (quota.rush && (m.slot === 'lu' || m.slot === 'bf')) c = 'rush';
+      else if (quota.big && m.slot !== 'tea') c = 'big';
+      else if (quota.taste) c = 'taste';
+      else if (quota.big) c = 'big';
+      if (quota[c]) quota[c]--;
+      var r = PLATE_CAUSE[c].left; T[m.id] = { c: c, l: r[0] + (r[1] - r[0]) * R(), b: [R() - 0.5, R() - 0.5, R() - 0.5] };
+    });
+    _plT[key] = T;
+  }
+  return _plT[key][id] || { c: 'ok', l: 0.08, b: [0, 0, 0] };
+}
+/* 做法幾多成見效：食材即刻，客人感受要三個星期 */
+function plateRamp(s, id, week) { var a = s.sm && s.sm.act && s.sm.act[id]; if (!a || !PLATE_ACT[a.a] || week < a.w) return 0; return Math.min(1, (week - a.w + 1) / 3); }
+function plateLeft(s, id, week) {
+  var t = plateTruth(s, id), k = plateRamp(s, id, week); if (!k) return t.l;
+  return t.l * (1 - k * (1 - PLATE_ACT[s.sm.act[id].a][t.c].left));
+}
+/* 引擎每週用：改每款食材、打包盒、體驗分 */
+function smPlate(s, r) {
+  if (!s.sm || !s.sm.act) return 0;
+  var q = 0, e = 0;
+  for (var k in r.items) if (MENU_BY[k].kind === 'set') q += r.items[k].q;
+  for (var id in s.sm.act) {
+    var a = PLATE_ACT[s.sm.act[id].a], o = r.items[id]; if (!a || !o || s.week < s.sm.act[id].w) continue;
+    var f = a[plateTruth(s, id).c], d = (o.food || 0) * f.food;
+    o.food += d; r.food += d;
+    if (a.box) r.pack += (o.q - o.take) * a.box * PACK_COST;
+    e += (o.q - o.take) / Math.max(1, q) * f.exp * plateRamp(s, id, s.week);
+  }
+  return clamp(e, -8, 8);
+}
+/* 現有閉路電視影到客樣：有機會被投訴（用種子，唔用引擎 rng） */
+function smPrivacy(s) { return plateOn(s) && s.sm.plate.t === 'cctv' && makeRng((s.seed * 17 + s.week * 7919 + 3) >>> 0)() < 0.05; }
+/* ── 鏡頭同軟件見到嘅嘢（有雜訊） ── */
+function plateRead(s, id, week) {
+  var p = s.sm && s.sm.plate; if (!p || week < p.since) return null;
+  var t = plateTruth(s, id), C = PLATE_CAUSE[t.c], nz = PLATE_TIER[p.t].noise, from = Math.max(p.since, week - 7), n = week - from + 1, idx = MENU.indexOf(MENU_BY[id]);
+  var sum = [0, 0, 0], ln = 0;
+  for (var w = from; w <= week; w++) {
+    var R = makeRng((s.seed * 1009 + w * 31 + idx * 7717 + 5) >>> 0);
+    for (var i = 0; i < 3; i++) sum[i] += (R() + R() - 1);
+    if (w === week) ln = R() + R() - 1;
+  }
+  /* 影得幾清都好，相入面睇唔到「點解」：呢部分誤差（bias）唔會因為影多幾個星期就冇咗，問客先補得返 */
+  var ak = s.sm.ask ? 0.6 : 1;
+  var sig = C.sig.map(function (v, k) { return clamp(v + ak * (nz * 1.5 * sum[k] / n + (0.55 + nz) * t.b[k]), 0.02, 0.98); });
+  var left = clamp(plateLeft(s, id, week) * (1 + nz * 0.8 * ln), 0.01, 0.95), left0 = clamp(t.l * (1 + nz * 0.5 * t.b[0]), 0.01, 0.95);
+  var best = null, second = null;
+  ['big', 'taste', 'eld', 'rush'].forEach(function (c) {
+    var g = PLATE_CAUSE[c].sig, d = 0; for (var k = 0; k < 3; k++) d += Math.pow(sig[k] - g[k], 2); d = Math.sqrt(d);
+    if (!best || d < best[1]) { second = best; best = [c, d]; } else if (!second || d < second[1]) second = [c, d];
+  });
+  /* 把握：軟件自己報嘅數，偏高（好有信心咁估錯都會有） */
+  var conf = clamp(0.55 + 0.5 * (second[1] - best[1]) / (second[1] + best[1]), 0.55, 0.97);
+  return { left: left, left0: left0, sig: sig, guess: best[0], alt: second[0], conf: conf, weeks: n, flag: left0 >= PLATE_FLAG };
+}
+/* 買、拆：返回實際要俾（正數）或者退返（負數）幾多。硬件買過一次就唔使再俾；未裝好可以全數退 */
+function smBuy(s, k, on) {
+  var sm = s.sm || (s.sm = { eq: {}, act: {}, own: {} }); sm.own = sm.own || {}; sm.eq = sm.eq || {}; sm.act = sm.act || {};
+  if (on) { sm.eq[k] = s.week; if (sm.own[k] != null) return 0; sm.own[k] = s.week; return SMART[k].hw; }
+  delete sm.eq[k];
+  if (sm.own[k] === s.week) { delete sm.own[k]; return -SMART[k].hw; }
+  return 0;
+}
+function smPlateSet(s, t) {
+  var sm = s.sm || (s.sm = { eq: {}, act: {}, own: {} }); sm.own = sm.own || {}; sm.act = sm.act || {};
+  var c = 0, old = sm.plate, ok = old && 'p_' + old.t;
+  if (old && old.t === t) return 0;
+  if (ok && sm.own[ok] === s.week) { c -= PLATE_TIER[old.t].hw; delete sm.own[ok]; }
+  if (!t || t === 'none') { delete sm.plate; return c; }
+  if (sm.own['p_' + t] == null) { sm.own['p_' + t] = s.week; c += PLATE_TIER[t].hw; }
+  sm.plate = { t: t, at: s.week, since: old ? old.since : s.week };
+  return c;
+}
+/* 改做法：返回一次過要俾幾多（試菜費） */
+function plateSetAct(s, id, a) {
+  var sm = s.sm; sm.act = sm.act || {}; var old = sm.act[id], c = 0;
+  if (old && old.a === a) return 0;
+  if (old && old.a === 'fix' && old.w === s.week) c -= PLATE_ACT.fix.once;
+  if (!a || a === 'none') { delete sm.act[id]; return c; }
+  sm.act[id] = { a: a, w: s.week };
+  if (a === 'fix') c += PLATE_ACT.fix.once;
+  return c;
+}
+
 /* ==== p_engine ==== */
 /* p_engine.js — 店層週引擎。純計算、唔掂 DOM，node 直接跑得。
    每次 shopStep(s) 推一週（7 日 × 4 時段），隨機數只用 makeRng(s.seed, s.week)。
@@ -1620,7 +1786,7 @@ function shopStep(s) {
   if (s.twoDishWeek && s.week >= s.twoDishWeek && !s.twoDish) { s.twoDish = true; s.events.push([s.day, 'twoDish']); s.log.push([s.day, '商場另一邊開咗間兩餸飯']); }
 
   var r = {
-    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */,
+    week: s.week, day0: s.day, rev: 0, revDine: 0, revTake: 0, revCorp: 0, food: 0, plat: 0, pack: 0, wage: 0, mpf: 0, rent: wk(s.shop.rent), util: 0, misc: wk(s.shop.misc + (s.insM || 0)) /* v0.16 公眾責任保險保費 */ + smWeekly(s) /* v0.18 智能設備月費 */,
     aifee: aiFeeWeek(s), aierr: 0, cust: 0, dine: 0, take: 0, lost: 0, demand: 0, slot: {}, bottle: {}, uMax: 0, wait: 0,
     needMin: { K: 0, B: 0, F: 0, D: 0 }, adminH: 0, ownerH: 0, otH: 0, errs: 0, segServed: {}, segLost: {}, regsLost: 0, regsSaved: 0, regsNew: 0,
     platOrders: 0, ownOrders: 0, corpOrders: 0, closed: 0, notes: [], days: []
@@ -1684,6 +1850,7 @@ function shopStep(s) {
   if (s.shop.kitNext) { s.shop.kit = s.shop.kitNext; delete s.shop.kitNext; }
   if (s.shop.eqNext) { s.shop.eq = s.shop.eqNext; delete s.shop.eqNext; }
   var SP = spaceFx(s); r.trust = SP.trust; /* 廚房、設備、打包位 */
+  var SMF = smFx(s); /* v0.18 智能設備：冇裝就全部係 1 */
   /* 替更：上星期嘅走咗；今星期嘅（tempsNext）加入，只返指定嗰日 */
   s.staff = s.staff.filter(function (p) { return !p.temp; });
   (s.tempsNext || []).forEach(function (t) {
@@ -1841,7 +2008,7 @@ function shopStep(s) {
       rec.slot[sl.id] = { d: dSum, s: served, u: u, bt: bt, plat: platS, own: ownS, corp: corpS, from: from, to: to, rev: r.revDine + r.revTake + r.revCorp - slotRev0 };
       r.dine += served; r.take += platS + ownS; r.lost += dSum - served + (takeO - platS - ownS);
       r.demand += dSum + takeO;
-      r.errs += served * errRate;
+      r.errs += served * errRate * SMF.err;
       for (var tk = 0; tk < 4; tk++) r.needMin[TASKS[tk]] += need[TASKS[tk]];
       var so = r.slot[sl.id]; so.d += dSum; so.s += served; so.u += u * dSum; so.n += dSum;
       r.bottle[bt] = (r.bottle[bt] || 0) + dSum;
@@ -1857,13 +2024,14 @@ function shopStep(s) {
   r.rev = r.revDine + r.revTake + r.revCorp;
   r.cust = r.dine + r.take;
   /* 食材通脹：統計處 2026 年第二季食肆購貨同比 +2.5%，收益只 +0.4%（遊戲按每年 2.5% 慢慢加） */
-  var foodRate = FOOD_BASE * (1 + 0.025 * s.week / 52) * TUNE.food * (1 + fxv(s, 'waste', FX.waste)) * SUPPLIER[s.supplier].mult * fxv(s, 'buy', FX.buy) * SP.food;
+  var foodRate = FOOD_BASE * (1 + 0.025 * s.week / 52) * TUNE.food * (1 + fxv(s, 'waste', FX.waste)) * SUPPLIER[s.supplier].mult * fxv(s, 'buy', FX.buy) * SP.food * SMF.food;
   r.food = r.rev * foodRate + r.errs * 18; /* 落錯單要重做 */
   r.foodRate = foodRate;
   menuCost(r, r.food * (r.revDine + r.revTake) / Math.max(1, r.rev));
+  var plateExp = smPlate(s, r); /* v0.18 按剩菜改咗做法 */
   s.itemTot = s.itemTot || {}; for (var ik in r.items) { var it = s.itemTot[ik] || (s.itemTot[ik] = { q: 0, rev: 0, food: 0 }); it.q += r.items[ik].q; it.rev += r.items[ik].rev; it.food += r.items[ik].food; }
   var openDays = 7 - r.closed;
-  r.util = (wk(s.shop.utilBase) * (0.35 + 0.65 * openDays / 7) + wk(SP.power)) * fxv(s, 'power', FX.power); /* SP.power：加咗嘅設備每月電費 */
+  r.util = (wk(s.shop.utilBase) * (0.35 + 0.65 * openDays / 7) + wk(SP.power)) * fxv(s, 'power', FX.power) * SMF.util; /* SP.power：加咗嘅設備每月電費 */
   /* 人工 */
   var wageW = 0, mpfW = 0, ownerH = 0;
   s.staff.forEach(function (p) {
@@ -1894,7 +2062,7 @@ function shopStep(s) {
   if (qrOn && s.qr === 'forced') exp -= 14 * eldShare;
   if (voice) exp += 2; if (L.crm >= 2) exp += 1;
   if (s.priceIdx > 1) exp -= (s.priceIdx - 1) * 40;
-  exp += layoutExp(s) + SP.exp;
+  exp += layoutExp(s) + SP.exp + plateExp;
   r.exp = clamp(exp, 0, 100);
   var dineAll = 0; SEGS.forEach(function (g) { dineAll += r.segServed[g.id]; });
   s.tourShare = r.tourShare = dineAll ? r.segServed.tour / dineAll : 0;
@@ -1921,7 +2089,8 @@ function shopStep(s) {
   /* ── 衛生同巡查 ── */
   var dishU = (r.bottle.D || 0) / Math.max(1, r.dine), kU = (r.bottle.K || 0) / Math.max(1, r.dine);
   s.hyg = clamp(s.hyg + ((capt.length ? 80 : 74) + SP.hyg - s.hyg) * 0.15 - (r.uMax > 1.3 ? 1.5 : 0) - dishU * 5 - kU * 1.5 + (rng() - 0.5) * 3, 0, 100);
-  if (rng() < 0.015) { var spoil = L.hyg >= 2 ? 500 : 3000; r.misc += spoil; r.notes.push('雪櫃故障，損失 $' + spoil); }
+  if (rng() < 0.015) { var spoil = SMF.temp ? 300 : L.hyg >= 2 ? 500 : 3000; r.misc += spoil; r.notes.push('雪櫃故障，損失 $' + spoil + (SMF.temp ? '（溫度探頭即刻響，及時搬咗貨）' : '')); }
+  if (smPrivacy(s)) { s.rep = clamp(s.rep - 3, 0, 100); r.misc += 1500; r.notes.push('私隱投訴'); }
   if (s.supplier === 'grey' && rng() < 0.012) { addDemerit(s, 10, '來歷不明凍肉'); s.rep = clamp(s.rep - 12, 0, 100); r.notes.push('平價貨被揭發'); }
   if (rng() < 0.1) {
     var pV = clamp((75 - s.hyg) / 50, 0.03, 0.8) * fxv(s, 'hyg', FX.hygViol);
@@ -2045,6 +2214,7 @@ function stepWithLedger(s) {
   function strip(x, kind) { DEPTS.forEach(function (d) { if (!kind || d.kind === kind) { x.ai[d.id] = { lv: 0, prev: 0, since: -99 }; } }); x.pending = []; }
   strip(noAll); strip(noTime, 'time'); strip(noEarn, 'earn'); strip(noCut, 'cut');
   var rA = shopStep(noAll), rT = shopStep(noTime), rE = shopStep(noEarn), rC = shopStep(noCut);
+  var rS = null; if (smAny(s)) { var noSm = cloneJ(base); delete noSm.sm; rS = shopStep(noSm); } /* v0.18 同一個星期、冇智能設備會點 */
   var r = shopStep(s);
   var needH = function (x) { return (x.needMin.K + x.needMin.B + x.needMin.F + x.needMin.D) / 60 + x.adminH; };
   /* 節省時間組：按每位客計，同一班客少咗幾多鐘 */
@@ -2056,6 +2226,7 @@ function stepWithLedger(s) {
     fee: r.aifee, setup: setupAmort, err: r.aierr,
     net: r.profit - rA.profit - setupAmort, noAI: { profit: rA.profit, rev: rA.rev, cust: rA.cust, exp: rA.exp, ownerH: rA.ownerH, wait: rA.wait, lost: rA.lost }
   };
+  if (rS) { r.smNet = r.profit - rS.profit; r.smExp = r.exp - rS.exp; s.hist[s.hist.length - 1].smNet = r.smNet; }
   s.hist[s.hist.length - 1].led = led;
   r.led = led;
   return { r: r, led: led };
@@ -2208,6 +2379,9 @@ var PAYBACK = [
   { id: 'stove', short: '加爐', grp: '裝修', name: '加一個爐', note: '繁忙時多一個師傅同時炒', ok: function (s) { ensureSpace(s); var k = cloneJ(s.shop.kit); k.stove++; return !kitPlace(s.op, k).err; }, cost: function () { return KIT.stove.cost; }, apply: function (s) { s.shop.kit.stove++; } },
   { id: 'pack', short: '打包位', grp: '裝修', name: '外賣打包位', note: '佔樓面一格，外賣快啲', ok: function (s) { ensureSpace(s); return !s.shop.layout.pack; }, cost: function () { return PACK.cost; }, apply: function (s) { var L = s.shop.layout; L.pack = 1; while (layoutValid(s.op, L) && L.sq > 0) L.sq--; s.shop.seats = layoutSeats(L); } },
   { id: 'tv', short: '電視', grp: '裝修', name: '樓面電視', note: '長者同工人多啲入嚟，但坐耐啲', ok: function (s) { ensureSpace(s); return !s.shop.eq.tv; }, cost: function () { return EQUIP.tv.cost; }, apply: function (s) { s.shop.eq.tv = 1; } },
+  { id: 'smPass', short: '核對鏡頭', grp: '設備', name: '出餐口核對鏡頭', note: '出錯餐少四成（空間 › 智能設備）', ok: function (s) { return !smOn(s, 'pass'); }, cost: function () { return SMART.pass.hw; }, apply: function (s) { smBuy(s, 'pass', true); } },
+  { id: 'smScale', short: '智能磅', grp: '設備', name: '入貨智能磅', note: '查短秤，食材少約 0.6%', ok: function (s) { return !smOn(s, 'scale'); }, cost: function () { return SMART.scale.hw; }, apply: function (s) { smBuy(s, 'scale', true); } },
+  { id: 'smPlug', short: '電力監察', grp: '設備', name: '電力監察', note: '搵出收舖後仲著緊嘅機', ok: function (s) { return !smOn(s, 'plug'); }, cost: function () { return SMART.plug.hw; }, apply: function (s) { smBuy(s, 'plug', true); } },
   { id: 'temp', short: '週末替更', grp: '人手', name: '星期六日午市各請一個樓面替更', note: '每週都請，冇建置費', ok: function () { return true; }, cost: function () { return 0; }, apply: function () {}, weekly: function (s) { s.tempsNext = [5, 6].map(function (d) { return { dow: d, area: 'F', from: 11.5, to: 15, rate: 95 }; }); } },
   { id: 'hire', short: '加樓面', grp: '人手', name: '多請一個全職樓面', note: '月薪約 $17,000', ok: function () { return true; }, cost: function () { return 0; }, apply: function (s) { hireInto(s, { name: '新樓面', role: 'floor', wage: 17000, from: 10, to: 20, days: 6, skill: 0.9, trait: ['穩陣'] }); } }
 ];
@@ -3218,7 +3392,7 @@ function neighborShop(parent, x, z, nb, w, opp, seed) {
   if (seed % 2 === 0) vxSign(g, nb.name.slice(0, 4), 0.55, 1.9, 0.2, w / 2 - 0.5, 4.8, 0.9, { bg: nb.bg, fg: nb.fg, vertical: true, w: 96, h: 384, ry: Math.PI / 2 });
   if (nb.inside !== 'empty') { vxBox(g, 0.6, 0.85, 0.06, '#f2f2f2', -w / 2 + 0.8, 0, 0.9, { ry: 0 }); vxBox(g, 0.6, 0.85, 0.06, '#f2f2f2', -w / 2 + 0.8, 0, 1.15); } /* A 字牌（企正） */
   else { vxBox(g, w - 0.3, 3.3, 0.08, '#9ea3a7', 0, 0, -0.05); for (var r = 0; r < 18; r++) vxBox(g, w - 0.3, 0.02, 0.1, '#7f8488', 0, 0.15 + r * 0.18, -0.02); } /* 落咗閘 */
-  var lt = new THREE.PointLight('#fff4e0', 0, 7); lt.position.set(0, 3.2, -3); g.add(lt); (W3.shopFill || (W3.shopFill = [])).push(lt);
+  /* v0.18：以前每間鄰舖有盞亮度長期係 0 嘅 PointLight，冇光但每幀照計，已拎走 */
   g.userData.nb = nb; g.userData.w = w;
   return g;
 }
@@ -3555,7 +3729,7 @@ function winLitMat(k) {
 /* p_shop.js — 茶記內部。舖面 x∈[−w/2, w/2]，門口 z=0，向內 −z。
    回傳 layout：座位、工作位、門口、後門、外賣等候位。 */
 /* SHOP_DIM 搬咗去 p_layout.js */
-var MENU_ITEMS = ['火腿通粉', '餐蛋麵', '西多士', '菠蘿油', '奶茶', '檸茶', '鴛鴦', '乾炒牛河', '焗豬扒飯', '星洲炒米', '叉燒煎蛋飯', '咖喱牛腩飯', '公司三文治', '凍檸茶'];
+var BOARD_ITEMS = [['火腿通粉', 'bfB'], ['餐蛋麵', 'bfA'], ['西多士', 'frenchToast'], ['菠蘿油', 'boloBun'], ['奶茶', 'milkTea'], ['凍檸茶', 'lemonTea'], ['鴛鴦', 'yinyeung'], ['乾炒牛河', 'beefHofun']]; /* v0.18：牆上價錢同菜牌單點價一致 */
 
 function buildShop(s) {
   var op = OPENING[s.op].base || s.op, dim = SHOP_DIM[s.op] || SHOP_DIM.B, w = dim[0], d = dim[1];
@@ -3653,12 +3827,12 @@ function buildShop(s) {
   var vName = s.name.replace(/[（(].*$/, '').slice(0, 8), vH = Math.max(1.6, Math.min(3.4, 0.42 * vName.length + 0.3));
   W3.ownVSign = vxSign(root, vName, 0.6, vH, 0.22, w / 2 - 0.4, 3.6, 1.0, { bg: '#b3261e', fg: '#ffe08a', vertical: true, w: 96, h: Math.round(96 * vH / 0.6), ry: Math.PI / 2 });
   /* 門口 A 字牌（今日推介） */
-  var ab = vxCanvasTex(128, 180, function (g, W, H) { g.fillStyle = '#1e3b2d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '900 20px "Noto Sans HK",sans-serif'; g.textAlign = 'center'; g.fillText('今日推介', W / 2, 30); g.font = '700 17px "Noto Sans HK",sans-serif'; ['焗豬扒飯', '星洲炒米', '凍檸茶 +$3'].forEach(function (t, i) { g.fillText(t, W / 2, 70 + i * 34); }); });
+  var ab = vxCanvasTex(128, 180, function (g, W, H) { g.fillStyle = '#1e3b2d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '900 20px "Noto Sans HK",sans-serif'; g.textAlign = 'center'; g.fillText('今日推介', W / 2, 30); g.font = '700 17px "Noto Sans HK",sans-serif'; ['焗豬扒飯', '星洲炒米', '凍檸茶'].forEach(function (t, i) { g.fillText(t, W / 2, 70 + i * 34); }); });
   var abm = vxPlane(root, ab, 0.55, 0.78, doorX + 1.2, 0.45, 0.75); abm.rotation.x = -0.12;
   vxBox(root, 0.58, 0.02, 0.3, '#4a3a2a', doorX + 1.2, 0.0, 0.62); O(doorX + 1.2, 0.62, 0.58, 0.3);
   /* 牆上價目牌：紅底黃字，貼牆離 3cm */
-  var items = MENU_ITEMS.slice(0, s.op === 'A' ? 8 : 14);
-  var mt = vxCanvasTex(512, 160, function (g, W, H) { g.fillStyle = '#9e1b1b'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd84d'; g.font = '900 26px "Noto Sans HK",sans-serif'; items.slice(0, 8).forEach(function (t, i) { var col = i % 4, row = Math.floor(i / 4); g.fillText(t, 14 + col * 126, 50 + row * 62); g.font = '700 20px "Noto Sans HK",sans-serif'; g.fillText('$' + (items === MENU_ITEMS ? '' : '') + (30 + (i * 7) % 30), 14 + col * 126, 74 + row * 62); g.font = '900 26px "Noto Sans HK",sans-serif'; }); });
+
+  var mt = vxCanvasTex(512, 160, function (g, W, H) { g.fillStyle = '#9e1b1b'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd84d'; g.font = '900 26px "Noto Sans HK",sans-serif'; BOARD_ITEMS.forEach(function (it, i) { var t = it[0], col = i % 4, row = Math.floor(i / 4); g.fillText(t, 14 + col * 126, 50 + row * 62); g.font = '700 20px "Noto Sans HK",sans-serif'; g.fillText('$' + menuBase(s, MENU_BY[it[1]]), 14 + col * 126, 74 + row * 62); g.font = '900 26px "Noto Sans HK",sans-serif'; }); });
   var mp = vxPlane(root, mt, Math.min(3.2, d * 0.45), 1.0, -w / 2 + 0.16, 2.3, -d * 0.4, Math.PI / 2);
   vxPlane(root, mt, Math.min(3.0, w * 0.4), 0.94, -w / 4 - 0.5, 2.25, KZ + 0.1, 0);
   /* 牆上掛鐘（唔好俾價目牌遮） */
@@ -4481,7 +4655,7 @@ var PB = { week: -1, rows: null };
 function payHTML() {
   var s = G.s;
   if (PB.week !== s.week || PB.op !== s.op || !PB.rows) { PB.rows = paybackRun(s, 12); PB.week = s.week; PB.op = s.op; }
-  var go = { AI: 'ai', '裝修': 'space', '人手': 'staff' }, sub = { AI: 'over', '裝修': 'kitchen', '人手': 'hire' };
+  var go = { AI: 'ai', '裝修': 'space', '人手': 'staff', '設備': 'space' }, sub = { AI: 'over', '裝修': 'kitchen', '人手': 'hire', '設備': 'smart' };
   var mx = Math.max.apply(null, PB.rows.map(function (x) { return Math.abs(x.net); }).concat([1]));
   var rows = PB.rows.map(function (x) {
     var w = Math.min(50, Math.abs(x.net) / mx * 50);
@@ -6354,7 +6528,7 @@ function buildWorld(s) {
   if (!W3.ready) return;
   var keep = [W3.hemi, W3.sun, W3.sun.target, W3.amb];
   W3.scene.children.slice().forEach(function (c) { if (keep.indexOf(c) < 0) W3.scene.remove(c); });
-  W3.signs = []; W3.lamps = []; W3.pickables = []; W3.flames = []; W3.shopLights = []; W3.shopFill = []; W3.winLit = [];
+  W3.signs = []; W3.lamps = []; W3.pickables = []; W3.flames = []; W3.shopLights = []; W3.winLit = [];
   STREET.cars = []; STREET.walkers = []; STREET.twoDishDone = false;
   var L = buildShop(s);
   W3.laySig = JSON.stringify(s.shop.layout);
@@ -7594,6 +7768,243 @@ renderHUD = function () {
   var t = G.t / 60, txt = t < rn.from ? (rn.heavy ? '大雨 ' : '雨 ') + hhmm(rn.from * 60) + ' 起' : t < rn.to ? (rn.heavy ? '落緊大雨' : '落緊雨') + '（' + hhmm(rn.to * 60) + ' 停）' : '雨停咗';
   if (!w) { d.insertAdjacentHTML('beforeend', '<span class="rainc" id="hRain"></span>'); w = el('hRain'); }
   if (w.textContent !== txt) { w.textContent = txt; w.title = '落雨嗰段：散客少約 18%、熟客少約 6%，外賣平台多約 22%、自家外賣多約 15%（大雨再多四成；示範估算）。地下濕到雨停之後 3 個鐘。'; }
+};
+
+/* ==== p_smartui ==== */
+/* p_smartui.js — v0.18 智能設備介面：空間 › 智能設備、菜牌 › 剩菜報告、3D 設備、待處理、日誌。
+   計數全部喺 p_smart.js（引擎）；呢度唔用隨機數，報告只睇已經完咗嗰個星期。 */
+var SM_KIND = { cut: '慳成本', earn: '增加收入', time: '節省時間' };
+function smState(s, k) { var a = s.sm && s.sm.eq && s.sm.eq[k]; return a == null ? 'no' : G.wk && G.wk.week >= a ? 'on' : 'next'; }
+function smFlow(a) { return '<div class="smflow">' + [['硬件', a[0]], ['軟件', a[1]], ['人', a[2]], ['結果', a[3]]].map(function (x) { return '<div class="' + (x[0] === '人' ? 'hu' : '') + '"><i>' + x[0] + '</i><span>' + h(x[1]) + '</span></div>'; }).join('') + '</div>'; }
+var PLATE_OPT = [
+  { v: 'none', label: '唔裝', pros: ['唔使錢'], cons: ['淨係知整體食材成本，唔知邊款剩得多'] },
+  { v: 'cctv', label: '現有閉路電視', pros: ['最平：軟件設定 $1,500，每月 $300'], cons: ['角度高、碟成日俾人遮住，估得最唔準', '影到客人個樣：要貼告示、寫明用途，仲有機會俾人投訴（每次約 $1,500、口碑 −3）'] },
+  { v: 'diy', label: '收碟位鏡頭', pros: ['鏡頭向下，淨係影碟，影唔到人面', '硬件 $5,800 一次過，每月 $350'], cons: ['要自己（或者搵人）裝同調校', '樓面要將碟擺過鏡頭下面先收'] },
+  { v: 'pro', label: '商用機連磅', pros: ['最準，連重量都有，唔使自己維護'], cons: ['每月約 $5,300，細舖好難抵（多數賣俾酒店、大型飯堂）'] }
+];
+function smartHTML(s) {
+  var p = s.sm && s.sm.plate, cur = p ? p.t : 'none', on = p && G.wk && G.wk.week >= p.at, L = s.hist[s.hist.length - 1];
+  var any = smAny(s), net = L && L.smNet;
+  return '<p class="fine">硬件負責睇同量，軟件負責認同提，最後一定要有人做決定，先會變做錢。下星期一起裝好；硬件買過一次，之後拆咗再裝唔使再俾。效果同價錢冇寫來源嘅都係示範估算。</p>' +
+    (any && net != null ? '<div class="stats">' + stat('本週淨影響', $m(net, true), '同一個星期，同「冇裝任何智能設備」比，已扣月費；硬件費用冇計') + stat('體驗分影響', (G.wk.smExp >= 0 ? '+' : '−') + Math.abs(G.wk.smExp || 0).toFixed(1), '體驗好啲，要過幾個星期先變做熟客') + '</div>' : '') +
+    '<div class="card"><b>剩菜鏡頭<span class="fine">　增加收入＋慳成本' + (p ? (on ? '　用緊' : '　下星期一裝好') : '') + '</span></b>' +
+    smFlow(['收碟位影低每隻碟', '認係邊款菜、剩低幾多、剩飯定剩餸', '老闆睇報告，決定減份量、改做法定唔郁', '少浪費，客食得啱']) +
+    segPick('smPlate', PLATE_OPT, cur, '下星期一裝好，影夠一個星期先有報告') +
+    (p ? '<button class="btn" data-act="pgo" data-v="menu:plate">睇剩菜報告</button>' : '') + '</div>' +
+    SMART_ORDER.map(function (k) {
+      var E = SMART[k], st = smState(s, k), paid = s.sm && s.sm.own && s.sm.own[k] != null;
+      return '<div class="card smc"><div class="row"><b>' + E.name + '<span class="fine">　' + SM_KIND[E.kind] + (st === 'on' ? '　用緊' : st === 'next' ? '　下星期一裝好' : '') + '</span></b><button class="btn' + (st === 'no' ? ' pri' : '') + '" data-act="smTog" data-v="' + k + '">' + (st === 'no' ? (paid ? '裝返（免費）' : '買 $' + E.hw.toLocaleString()) : st === 'next' ? '取消' : '拆走') + '</button></div>' +
+        smFlow(E.flow) + '<div class="segd">' + E.pros.map(function (x) { return '<span class="pro">＋ ' + h(x) + '</span>'; }).join('') + E.cons.map(function (x) { return '<span class="con">− ' + h(x) + '</span>'; }).join('') + '<span class="fine">' + (E.m ? '每月 $' + E.m : '冇月費') + '</span></div></div>';
+    }).join('') +
+    '<details class="card"><summary><b>暫時唔建議買</b></summary><ul class="src">' +
+    '<li><b>送餐機械人</b>：茶記通道窄、枱密，轉唔到身；繁忙時阻住樓面。舖大、通道闊先值得試。</li>' +
+    '<li><b>影表情、認人面</b>：估「開唔開心」唔準，而且收集緊客人個樣。私隱專員公署提醒，用呢類進階功能之前要有充分理據，監察程度要相稱。睇碟已經夠。</li>' +
+    '<li><b>鏡頭計員工手腳</b>：好傷士氣，仲要同員工講明用途。想知邊度塞，睇「生意 › 今日」每個時段就得。</li></ul></details>';
+}
+ACT.smPlate = function (b) {
+  var s = G.s, t = b.dataset.v, c = smPlateSet(s, t);
+  if (c) oneOff(s, -c, c > 0 ? '剩菜鏡頭：' + PLATE_TIER[t].name : '取消剩菜鏡頭，退返硬件錢', 'other');
+  logMsg('設備', t === 'none' ? '停用剩菜鏡頭（下星期起冇月費）' : '剩菜鏡頭：' + PLATE_TIER[t].name + '，下星期一裝好' + (c > 0 ? '，俾咗 ' + $m(c) : ''), 'sys');
+  sfx('click'); TODO.at = 0; renderPanel(true); renderHUD();
+};
+ACT.smTog = function (b) {
+  var s = G.s, k = b.dataset.v, on = smState(s, k) === 'no', c = smBuy(s, k, on);
+  if (c) oneOff(s, -c, (c > 0 ? '買' : '取消買') + SMART[k].name, 'other');
+  logMsg('設備', on ? '裝' + SMART[k].name + '，下星期一用得' + (c > 0 ? '，俾咗 ' + $m(c) : '') : '拆走' + SMART[k].name + (c < 0 ? '，退返 ' + $m(-c) : ''), 'sys');
+  sfx('click'); renderPanel(true); renderHUD();
+};
+
+/* ── 剩菜報告 ── */
+var ASK_Q = {
+  big: ['「好味呀，但係真係太多。」', '「食唔晒，下次可唔可以細份啲？」', '「份量夠兩個人食喎。」'],
+  taste: ['「今日鹹咗少少。」', '「上到嚟已經唔熱。」', '「同以前味道唔同咗。」'],
+  eld: ['「我哋年紀大，食得少。」', '「飲茶之後先嚟，食兩啖就飽。」', '「小朋友食唔晒。」'],
+  rush: ['「夠鐘返工，食唔切。」', '「等咗好耐先到，冇時間食。」', '「有會開，要走先。」']
+};
+var ACT_TXT = {
+  none: { label: '未決定', pros: [], cons: ['照舊剩咁多'] },
+  keep: { label: '唔郁住', pros: ['唔使冒險，再影多幾個星期'], cons: ['照舊剩咁多'] },
+  less: { label: '減份量', pros: ['嗰款食材即刻少約一成'], cons: ['如果唔係份量問題，客會話你縮水，體驗分跌'] },
+  opt: { label: '問細份', pros: ['客自己揀，唔會話你縮水'], cons: ['慳得少過直接減；唔係份量問題就冇用'] },
+  fix: { label: '改做法', pros: ['如果係味道問題，客人滿意好多'], cons: ['試菜一次過 $1,200、食材貴少少；唔係味道問題就嘥咗'] },
+  box: { label: '問打包', pros: ['趕時間嘅客唔使嘥'], cons: ['約 15% 客要盒，每個 $3；慳唔到食材'] }
+};
+/* 呢款菜影到嘅兩部分：主糧同配料（麵包類冇飯） */
+function plateParts(m) { return /多士|包/.test(m.name) && !/麵|通粉|飯/.test(m.name) ? ['包', '餡料'] : /麵|河|米|通粉/.test(m.name) && !/飯/.test(m.name) ? ['粉麵', '配料'] : ['飯', '餸']; }
+function plateWeek(s) { return (G.wk ? G.wk.week : 0) - 1; } /* 報告睇上個完咗嘅星期 */
+function plateRows(s) {
+  var w = plateWeek(s), H = s.hist[s.hist.length - 2], out = [];
+  if (!s.sm || !s.sm.plate || !H || H.week !== w || w < s.sm.plate.since) return null;
+  MENU.forEach(function (m) {
+    var o = H.items && H.items[m.id]; if (m.kind !== 'set' || !o) return;
+    var n = o.q - o.take; if (n < 5) return;
+    var R = plateRead(s, m.id, w); if (!R) return;
+    out.push({ m: m, n: Math.round(n), R: R, act: (s.sm.act || {})[m.id], cost: (o.food || 0) * n / Math.max(1, o.q) * R.left });
+  });
+  return out.sort(function (a, b) { return b.R.left0 - a.R.left0; });
+}
+function plateSVG(x, i) {
+  var L = x.R.left, st = L * x.R.sig[0], me = L * (1 - x.R.sig[0]), r1 = 40 * Math.sqrt(Math.min(1, st * 1.6)), r2 = 40 * Math.sqrt(Math.min(1, me * 1.6)), nm = x.m.name.replace(/^.*：/, '');
+  var pt = plateParts(x.m);
+  function box(cx, cy, r, t, low) { r = Math.max(5, r); return '<rect x="' + (cx - r - 3).toFixed(1) + '" y="' + (cy - r * 0.8 - 3).toFixed(1) + '" width="' + (2 * r + 6).toFixed(1) + '" height="' + (1.6 * r + 6).toFixed(1) + '" class="pbx"/><text x="' + (cx - r - 3).toFixed(1) + '" y="' + (low ? cy + r * 0.8 + 13 : cy - r * 0.8 - 6).toFixed(1) + '">' + t + '</text>'; }
+  return '<figure class="plf"><svg viewBox="0 0 160 130" role="img" aria-label="' + h(nm) + ' 剩 ' + Math.round(L * 100) + '%"><rect width="160" height="130" rx="8" fill="#3a4046"/><circle cx="80" cy="67" r="54" fill="#e9ecee"/><circle cx="80" cy="67" r="42" fill="#d9dee2"/>' +
+    '<ellipse cx="62" cy="' + (66 + i % 2 * 5) + '" rx="' + r1.toFixed(1) + '" ry="' + (r1 * 0.8).toFixed(1) + '" fill="#fffaf0"/><ellipse cx="100" cy="' + (74 - i % 2 * 6) + '" rx="' + r2.toFixed(1) + '" ry="' + (r2 * 0.8).toFixed(1) + '" fill="#a8622d"/>' +
+    box(62, 66 + i % 2 * 5, r1, pt[0] + ' ' + Math.round(x.R.sig[0] * 100) + '%') + box(100, 74 - i % 2 * 6, r2, pt[1] + ' ' + Math.round((1 - x.R.sig[0]) * 100) + '%', true) +
+    '</svg><figcaption>' + h(nm) + '<b class="num">平均剩 ' + Math.round(L * 100) + '%</b></figcaption></figure>';
+}
+function plateBar(label, v, tip) { return '<div class="plb" title="' + h(tip) + '"><span>' + label + '</span><i><em style="width:' + Math.round(v * 100) + '%"></em></i><b class="num">' + Math.round(v * 100) + '%</b></div>'; }
+function plateVerdict(s, x) {
+  var a = x.act; if (!a || !PLATE_ACT[a.a]) return '';
+  var w = plateWeek(s); if (w < a.w) return '<p class="fine">下星期一起照新做法，再影夠三個星期先知有冇用。</p>';
+  var f = PLATE_ACT[a.a][plateTruth(s, x.m.id).c], k = w - a.w + 1, t = '剩菜 ' + Math.round(x.R.left0 * 100) + '% → ' + Math.round(x.R.left * 100) + '%';
+  if (k < 3) return '<p class="fine">試咗 ' + k + ' 個星期：' + t + '。滿三個星期先好下結論。</p>';
+  if (f.exp <= -5) return '<p class="plv bad">' + t + '，但係客人投訴「份量細咗」，體驗分跌緊。剩得多唔係因為份量，建議還原。</p>';
+  if (f.left > 0.9) return '<p class="plv warn">' + t + '，差唔多冇變。估錯原因，試吓第二個做法。</p>';
+  return '<p class="plv good">' + t + '，有效' + (f.exp >= 6 ? '，客人亦滿意咗' : '') + '。</p>';
+}
+function plateCard(s, x) {
+  var R = x.R, G1 = PLATE_CAUSE[R.guess], cur = x.act ? x.act.a : 'none', id = x.m.id, w = plateWeek(s), t = plateTruth(s, id).c;
+  var opts = Object.keys(ACT_TXT).filter(function (k) { return k !== 'none' || cur === 'none'; }).map(function (k) { var o = ACT_TXT[k]; return { v: id + ':' + k, label: o.label, pros: o.pros, cons: o.cons }; });
+  var q = ''; if (s.sm.ask && ASK_Q[t]) q = '<p class="fine">樓面問到：' + ASK_Q[t][(w + MENU.indexOf(x.m)) % 3] + '</p>';
+  return '<div class="card plc"><div class="row"><b>' + h(x.m.name) + '</b><span class="num">平均剩 ' + Math.round(R.left * 100) + '%<span class="fine">　' + x.n + ' 隻碟，約嘥 ' + $m(x.cost) + ' 食材</span></span></div>' +
+    '<div class="plbs">' + plateBar('剩低嘅係' + plateParts(x.m)[0], R.sig[0], '高＝主糧剩得多，通常係份量問題；低＝剩配料，留意味道') + plateBar('食幾啖就停', R.sig[1], '高＝好早放棄，通常係味道或者口感') + plateBar('喺最繁忙嗰段', R.sig[2], '高＝趕時間；低＝早段或者下午，食得少嘅客多') + '</div>' +
+    '<p class="plai"><b>軟件估：' + G1.name + '</b>（自稱把握 ' + Math.round(R.conf * 100) + '%）<span class="fine">　第二可能：' + PLATE_CAUSE[R.alt].name + '。影咗 ' + R.weeks + ' 個星期</span></p>' + q +
+    segPick('plAct', opts, id + ':' + cur, '下星期一起生效') + plateVerdict(s, x) + '</div>';
+}
+function plateHTML() {
+  var s = G.s;
+  if (G.view === 'ctl') return '<p>隔籬冇裝剩菜鏡頭，剩幾多佢哋唔知。</p>';
+  var p = s.sm && s.sm.plate;
+  if (!p) return '<div class="card"><b>未裝剩菜鏡頭</b>' + smFlow(['收碟位影低每隻碟', '認係邊款菜、剩低幾多', '老闆睇報告做決定', '少浪費，客食得啱']) + '<p>而家你只知整體食材成本，唔知邊款菜成日剩低。裝咗之後，每個星期會有一份逐款報告。</p><button class="btn pri" data-act="pgo" data-v="space:smart">去揀鏡頭</button></div>' + plateNote();
+  var rows = plateRows(s);
+  if (!rows) return '<div class="card"><b>' + (G.wk.week < p.at ? '下星期一裝好' : '影緊') + '</b><p>影夠一個完整星期先有第一份報告。</p></div>' + plateNote();
+  var fl = rows.filter(function (x) { return x.R.flag || x.act; }), rest = rows.filter(function (x) { return !x.R.flag && !x.act; }), n = 0, l = 0, c = 0;
+  rows.forEach(function (x) { n += x.n; l += x.n * x.R.left; c += x.cost; });
+  var H = s.hist[s.hist.length - 2];
+  return '<div class="stats four">' + stat('上星期影咗', n.toLocaleString() + ' 隻碟', '只計堂食主食；外賣同飲品影唔到') + stat('平均剩菜', (l / Math.max(1, n) * 100).toFixed(1) + '%') + stat('嘥咗食材', $m(c), '剩低比例 × 嗰款食材成本') + stat('體驗分', Math.round(H.exp), '真正滿意度要睇體驗分；剩菜只係其中一個訊號') + '</div>' +
+    '<div class="card"><b>鏡頭畫面<span class="fine">　剩得最多三款（示意圖）</span></b><div class="plg">' + rows.slice(0, 3).map(plateSVG).join('') + '</div></div>' +
+    '<div class="card"><b>收碟嗰陣問一句</b>' + segPick('plAsk', [{ v: '0', label: '唔問', pros: ['唔使人手'], cons: ['相入面睇唔到點解剩，軟件成日估錯原因'] }, { v: '1', label: '樓面問客', pros: ['估中原因嘅機會高好多'], cons: ['每星期約 2 個鐘人手（$' + PLATE_ASK_WK + '）'] }], s.sm.ask ? '1' : '0', '報告即刻計入，人手下星期起計') + '</div>' +
+    '<h3 class="plh">要決定嘅菜（' + fl.length + ' 款）</h3>' + (fl.length ? fl.map(function (x) { return plateCard(s, x); }).join('') : '<p class="fine">冇邊款剩多過 15%。</p>') +
+    (rest.length ? '<details class="card"><summary><b>其他 ' + rest.length + ' 款正常</b>（剩少過 15%）</summary><p class="fine">' + rest.map(function (x) { return h(x.m.name.replace(/^.*：/, '')) + ' ' + Math.round(x.R.left * 100) + '%'; }).join('、') + '</p></details>' : '') + plateNote();
+}
+function plateNote() {
+  return '<details class="card"><summary><b>剩得多唔等於唔滿意</b></summary><p>英國 WRAP 2022 年調查：出街食剩嘢嘅人，約 48% 話係因為份量。所以鏡頭只可以話你知「邊款、剩幾多」，「點解」要人去問。</p>' +
+    '<p class="fine">私隱：貼告示寫明用途同聯絡人；鏡頭向下，只影碟；唔認人面、唔記邊個客食剩；相片用完就刪，唔好長期留。改用現有閉路電視就會影到客人，責任大好多。參考私隱專員公署《閉路電視監察》指引（2025 年 10 月）。</p></details>';
+}
+ACT.plAsk = function (b) { G.s.sm.ask = b.dataset.v === '1'; sfx('click'); renderPanel(true); };
+ACT.plAct = function (b) {
+  var s = G.s, v = b.dataset.v.split(':'), a = v[1], m = MENU_BY[v[0]], c = plateSetAct(s, v[0], a);
+  if (c) oneOff(s, -c, (c > 0 ? '試菜：' : '取消試菜：') + m.name, 'other');
+  logMsg('菜牌', m.name + '：' + (a === 'none' || a === 'keep' ? '照舊，再睇多幾個星期' : ACT_TXT[a].label + '，下星期一起') + (c > 0 ? '，試菜 ' + $m(c) : ''), 'sys');
+  sfx('click'); TODO.at = 0; renderPanel(true); renderHUD();
+};
+
+/* ── 接入現有面板 ── */
+PANEL.defs.space.subs.push(['smart', '智能設備']);
+var _spSmart = PANEL.defs.space.render;
+PANEL.defs.space.render = function (sub) { return sub === 'smart' ? smartHTML(G.s) : _spSmart.call(this, sub); };
+PANEL.defs.menu.subs.push(['plate', '剩菜報告']);
+var _mnSmart = PANEL.defs.menu.render;
+PANEL.defs.menu.render = function (sub) { return sub === 'plate' ? plateHTML() : _mnSmart.call(this, sub); };
+PANEL_REL['space:smart'] = [['menu:plate', '剩菜報告'], ['report:pay', '回本比較'], ['ai:over', 'AI 部署']];
+PANEL_REL['menu:plate'] = [['space:smart', '智能設備'], ['menu:sales', '銷售表'], ['plan:supply', '入貨']];
+PANEL_REL['menu:sales'] = (PANEL_REL['menu:sales'] || []).concat([['menu:plate', '剩菜報告']]);
+PANEL_REL['space:equip'] = (PANEL_REL['space:equip'] || []).concat([['space:smart', '智能設備']]);
+
+var _tdSmart = todoItems;
+todoItems = function (force) {
+  var out = _tdSmart(force); if (!G || !G.s || G.title || !G.s.sm || !G.s.sm.plate || out.some(function (x) { return x.sm; })) return out;
+  var rows = plateRows(G.s) || [], un = rows.filter(function (x) { return x.R.flag && !x.act; });
+  if (un.length) out.push({ lv: 'y', sm: 1, text: un.length + ' 款菜成日剩低（最多係' + un[0].m.name.replace(/^.*：/, '') + '，剩 ' + Math.round(un[0].R.left * 100) + '%），未決定點做', btn: '睇剩菜', go: 'menu:plate' });
+  return out;
+};
+
+/* ── 3D：設備真係擺喺舖入面（只畫已經裝好嘅） ── */
+function smart3D() {
+  if (!W3.ready || !W3.shopRoot || !G || !G.s) return;
+  if (W3.smG && W3.smG.parent) W3.smG.parent.remove(W3.smG);
+  W3.smG = null; if (G.view === 'ctl' || !G.wk) return;
+  var s = G.s, w = G.wk.week, g = vxGroup(W3.shopRoot, 0, 0, 0), P = kitPlace(s.op, s.shop.kit), KZ = P.kz; W3.smG = g;
+  var led = vxMat('#46e08a', { em: '#46e08a' });
+  function cam(x, y, z) { vxBox(g, 0.16, 0.1, 0.16, '#20262b', x, y, z); vxBox(g, 0.07, 0.05, 0.07, '#0b0d0f', x, y - 0.05, z); vxBox(g, 0.03, 0.03, 0.03, '#46e08a', x + 0.06, y + 0.1, z, { mat: led }); }
+  if (plateOn(s, w)) {
+    var ws = P.items.filter(function (i) { return i.t === 'wash'; })[0];
+    if (s.sm.plate.t === 'cctv') { cam(P.w / 2 - 0.35, 2.9, KZ + 0.35); }
+    else if (ws) { var bz = ws.z + (ws.row === 'back' ? -ws.dep / 2 + 0.08 : ws.dep / 2 - 0.08); vxBox(g, 0.05, 0.95, 0.05, '#8a9299', ws.x + ws.w / 2 - 0.1, 0.9, bz); vxBox(g, 0.05, 0.05, Math.abs(ws.z - bz) + 0.05, '#8a9299', ws.x + ws.w / 2 - 0.1, 1.82, (ws.z + bz) / 2); cam(ws.x + ws.w / 2 - 0.1, 1.72, ws.z); vxBox(g, 0.3, 0.02, 0.3, '#f4f4f0', ws.x + ws.w / 2 - 0.22, 1.01, ws.z);
+      if (s.sm.plate.t === 'pro') vxBox(g, 0.36, 0.26, 0.04, '#2b6cb0', ws.x - 0.2, 1.35, bz); }
+  }
+  if (smOn(s, 'pass', w)) { vxBox(g, 0.05, 0.3, 0.05, '#8a9299', -0.5, 1.7, KZ + 0.14); cam(-0.5, 1.64, KZ + 0.24); vxBox(g, 0.34, 0.24, 0.04, '#17303f', -0.95, 1.45, KZ + 0.12); }
+  if (smOn(s, 'temp', w)) P.items.forEach(function (i) { if (i.t === 'fridge') { var fz = i.z + (i.dep / 2 + 0.03) * (i.row === 'back' ? 1 : -1); vxBox(g, 0.16, 0.12, 0.05, '#f7f9fa', i.x - 0.2, 1.5, fz); vxBox(g, 0.05, 0.03, 0.06, '#46e08a', i.x - 0.2, 1.545, fz, { mat: led }); } });
+  if (smOn(s, 'scale', w)) { var pr = P.items.filter(function (i) { return i.t === 'prep'; })[0]; if (pr) { vxBox(g, 0.34, 0.08, 0.3, '#c4cbd0', pr.x + 0.42, 0.9, pr.z); vxBox(g, 0.3, 0.02, 0.26, '#eef1f3', pr.x + 0.42, 0.98, pr.z); } }
+  if (smOn(s, 'plug', w)) { vxBox(g, 0.05, 0.6, 0.45, '#cfd5d9', -P.w / 2 + 0.16, 1.5, KZ - 0.7); vxBox(g, 0.03, 0.05, 0.05, '#46e08a', -P.w / 2 + 0.2, 1.95, KZ - 0.6, { mat: led }); }
+}
+var _bwSmart = buildWorld;
+buildWorld = function (s) { _bwSmart(s); smart3D(); };
+var _owSmart = onWeekStart;
+onWeekStart = function () {
+  _owSmart(); smart3D(); TODO.at = 0;
+  var s = G.s; if (!s.sm || G.title) return;
+  if (G.wk.notes.indexOf('私隱投訴') >= 0) logMsg('設備', '有客人投訴閉路電視影住佢食嘢，要去信解釋同補貼告示：$1,500、口碑 −3。改用淨係影碟嘅鏡頭就冇呢個問題', 'event', true);
+  var rows = plateRows(s); if (!rows || !rows.length) return;
+  var un = rows.filter(function (x) { return x.R.flag && !x.act; });
+  if (un.length) logMsg('設備', '剩菜報告出咗：' + un.length + ' 款剩得多，最多係' + un[0].m.name + '（平均剩 ' + Math.round(un[0].R.left * 100) + '%）', 'sys');
+};
+
+/* ==== p_gfx ==== */
+/* p_gfx.js — v0.18 畫質：自動／高／中／低。自動模式量住每秒幾多幀，慢就逐級減，唔會自己跳返上去（避免一時高一時低）。
+   只改像素比、陰影同真燈數目；遊戲計數、招牌燈光（自發光）同天氣唔受影響。 */
+var GFX = {
+  lv: 2, n: 0, sum: 0, last: 0, fps: 0, name: ['低', '中', '高'],
+  set: [{ pr: 0.85, shadow: 0, lamps: 2, every: 0 }, { pr: 1.25, shadow: 1024, lamps: 5, every: 3 }, { pr: 2, shadow: 2048, lamps: 99, every: 1 }]
+};
+if (SET.gfx == null) SET.gfx = 'auto';
+function gfxLevel() { return SET.gfx === 'hi' ? 2 : SET.gfx === 'mid' ? 1 : SET.gfx === 'lo' ? 0 : SET.gfxAuto == null ? 2 : SET.gfxAuto; }
+function gfxApply() {
+  if (!W3.ready) return;
+  var lv = GFX.lv = gfxLevel(), q = GFX.set[lv], pr = Math.min(q.pr, window.devicePixelRatio || 1);
+  if (lv === 0) pr = Math.min(0.85, pr);
+  if (Math.abs(W3.r.getPixelRatio() - pr) > 0.001) { W3.r.setPixelRatio(pr); resize3D(); }
+  W3.sun.castShadow = q.shadow > 0;
+  if (q.shadow && W3.sun.shadow.mapSize.x !== q.shadow) { W3.sun.shadow.mapSize.set(q.shadow, q.shadow); if (W3.sun.shadow.map) { W3.sun.shadow.map.dispose(); W3.sun.shadow.map = null; } }
+  W3.r.shadowMap.autoUpdate = q.every === 1; W3.r.shadowMap.needsUpdate = true;
+  gfxLamps();
+}
+/* 真街燈：按離舖頭遠近固定揀（唔跟鏡頭，左右擺唔會變）；中、低畫質日頭熄咗嘅燈直接唔計 */
+function gfxLamps() {
+  var q = GFX.set[GFX.lv], L = (W3.lamps || []).filter(function (x) { return x.light && x.light.isLight; });
+  if (!W3.lampOrd || W3.lampOrd.src !== W3.lamps) { W3.lampOrd = L.slice().sort(function (a, b) { return gfxDist(a) - gfxDist(b); }); W3.lampOrd.src = W3.lamps; }
+  W3.lampOrd.forEach(function (x, i) { var v = i < q.lamps && (GFX.lv === 2 || x.light.intensity > 0); if (x.light.visible !== v) x.light.visible = v; });
+}
+function gfxDist(x) { var p = x.light.parent.position; return p.x * p.x + (p.z - 2) * (p.z - 2); }
+function gfxMeasure(now) {
+  var d = now - GFX.last; GFX.last = now;
+  if (document.hidden || d <= 0 || d > 4000) { GFX.n = GFX.sum = 0; return; }
+  GFX.n++; GFX.sum += d;
+  if (GFX.sum < 4000 || GFX.n < 4) return;
+  GFX.fps = GFX.n * 1000 / GFX.sum; GFX.n = GFX.sum = 0;
+  var o = el('gfxNow'); if (o) o.textContent = gfxText();
+  if (SET.gfx === 'auto' && GFX.fps < 26 && GFX.lv > 0) { SET.gfxAuto = GFX.lv - 1; saveSet(); gfxApply(); }
+}
+function gfxText() { return '而家：' + GFX.name[GFX.lv] + (GFX.fps ? '，每秒約 ' + (GFX.fps < 10 ? GFX.fps.toFixed(1) : Math.round(GFX.fps)) + ' 幀' : ''); }
+var _r3Gfx = render3D;
+render3D = function () {
+  if (W3.ready) { if (GFX.lv < 2) gfxLamps(); if (GFX.lv === 1 && (GFX.f = (GFX.f || 0) + 1) % 3 === 0) W3.r.shadowMap.needsUpdate = true; }
+  _r3Gfx(); gfxMeasure(performance.now());
+};
+var _bwGfx = buildWorld;
+buildWorld = function (s) { _bwGfx(s); gfxApply(); GFX.n = GFX.sum = 0; GFX.last = performance.now(); };
+var _osGfx = openSettings;
+openSettings = function () {
+  _osGfx();
+  var b = document.querySelector('#modalWrap .set'); if (!b) return;
+  var f = b.querySelector(':scope > .fine:last-child'), t = '<div class="set-row" id="gfxRow"><span class="lab">畫質</span>' + [['auto', '自動'], ['hi', '高'], ['mid', '中'], ['lo', '低（慢機）']].map(function (x) { return '<button class="pill' + (SET.gfx === x[0] ? ' on' : '') + '" data-act="gfx" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<span class="fine" id="gfxNow">' + gfxText() + '</span></div>';
+  if (f) f.insertAdjacentHTML('beforebegin', t); else b.insertAdjacentHTML('beforeend', t);
+};
+ACT.gfx = function (b) {
+  SET.gfx = b.dataset.v; if (SET.gfx === 'auto') delete SET.gfxAuto; /* 重新由高開始量 */
+  saveSet(); GFX.n = GFX.sum = 0; gfxApply();
+  document.querySelectorAll('[data-act=gfx]').forEach(function (x) { x.classList.toggle('on', x.dataset.v === SET.gfx); });
+  var o = el('gfxNow'); if (o) o.textContent = gfxText(); sfx('click');
 };
 
 boot();</script></body></html>

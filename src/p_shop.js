@@ -1,7 +1,7 @@
 /* p_shop.js — 茶記內部。舖面 x∈[−w/2, w/2]，門口 z=0，向內 −z。
    回傳 layout：座位、工作位、門口、後門、外賣等候位。 */
 /* SHOP_DIM 搬咗去 p_layout.js */
-var MENU_ITEMS = ['火腿通粉', '餐蛋麵', '西多士', '菠蘿油', '奶茶', '檸茶', '鴛鴦', '乾炒牛河', '焗豬扒飯', '星洲炒米', '叉燒煎蛋飯', '咖喱牛腩飯', '公司三文治', '凍檸茶'];
+var BOARD_ITEMS = [['火腿通粉', 'bfB'], ['餐蛋麵', 'bfA'], ['西多士', 'frenchToast'], ['菠蘿油', 'boloBun'], ['奶茶', 'milkTea'], ['凍檸茶', 'lemonTea'], ['鴛鴦', 'yinyeung'], ['乾炒牛河', 'beefHofun']]; /* v0.18：牆上價錢同菜牌單點價一致 */
 
 function buildShop(s) {
   var op = OPENING[s.op].base || s.op, dim = SHOP_DIM[s.op] || SHOP_DIM.B, w = dim[0], d = dim[1];
@@ -99,12 +99,12 @@ function buildShop(s) {
   var vName = s.name.replace(/[（(].*$/, '').slice(0, 8), vH = Math.max(1.6, Math.min(3.4, 0.42 * vName.length + 0.3));
   W3.ownVSign = vxSign(root, vName, 0.6, vH, 0.22, w / 2 - 0.4, 3.6, 1.0, { bg: '#b3261e', fg: '#ffe08a', vertical: true, w: 96, h: Math.round(96 * vH / 0.6), ry: Math.PI / 2 });
   /* 門口 A 字牌（今日推介） */
-  var ab = vxCanvasTex(128, 180, function (g, W, H) { g.fillStyle = '#1e3b2d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '900 20px "Noto Sans HK",sans-serif'; g.textAlign = 'center'; g.fillText('今日推介', W / 2, 30); g.font = '700 17px "Noto Sans HK",sans-serif'; ['焗豬扒飯', '星洲炒米', '凍檸茶 +$3'].forEach(function (t, i) { g.fillText(t, W / 2, 70 + i * 34); }); });
+  var ab = vxCanvasTex(128, 180, function (g, W, H) { g.fillStyle = '#1e3b2d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '900 20px "Noto Sans HK",sans-serif'; g.textAlign = 'center'; g.fillText('今日推介', W / 2, 30); g.font = '700 17px "Noto Sans HK",sans-serif'; ['焗豬扒飯', '星洲炒米', '凍檸茶'].forEach(function (t, i) { g.fillText(t, W / 2, 70 + i * 34); }); });
   var abm = vxPlane(root, ab, 0.55, 0.78, doorX + 1.2, 0.45, 0.75); abm.rotation.x = -0.12;
   vxBox(root, 0.58, 0.02, 0.3, '#4a3a2a', doorX + 1.2, 0.0, 0.62); O(doorX + 1.2, 0.62, 0.58, 0.3);
   /* 牆上價目牌：紅底黃字，貼牆離 3cm */
-  var items = MENU_ITEMS.slice(0, s.op === 'A' ? 8 : 14);
-  var mt = vxCanvasTex(512, 160, function (g, W, H) { g.fillStyle = '#9e1b1b'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd84d'; g.font = '900 26px "Noto Sans HK",sans-serif'; items.slice(0, 8).forEach(function (t, i) { var col = i % 4, row = Math.floor(i / 4); g.fillText(t, 14 + col * 126, 50 + row * 62); g.font = '700 20px "Noto Sans HK",sans-serif'; g.fillText('$' + (items === MENU_ITEMS ? '' : '') + (30 + (i * 7) % 30), 14 + col * 126, 74 + row * 62); g.font = '900 26px "Noto Sans HK",sans-serif'; }); });
+
+  var mt = vxCanvasTex(512, 160, function (g, W, H) { g.fillStyle = '#9e1b1b'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd84d'; g.font = '900 26px "Noto Sans HK",sans-serif'; BOARD_ITEMS.forEach(function (it, i) { var t = it[0], col = i % 4, row = Math.floor(i / 4); g.fillText(t, 14 + col * 126, 50 + row * 62); g.font = '700 20px "Noto Sans HK",sans-serif'; g.fillText('$' + menuBase(s, MENU_BY[it[1]]), 14 + col * 126, 74 + row * 62); g.font = '900 26px "Noto Sans HK",sans-serif'; }); });
   var mp = vxPlane(root, mt, Math.min(3.2, d * 0.45), 1.0, -w / 2 + 0.16, 2.3, -d * 0.4, Math.PI / 2);
   vxPlane(root, mt, Math.min(3.0, w * 0.4), 0.94, -w / 4 - 0.5, 2.25, KZ + 0.1, 0);
   /* 牆上掛鐘（唔好俾價目牌遮） */
