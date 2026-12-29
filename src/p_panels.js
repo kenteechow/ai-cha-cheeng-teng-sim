@@ -61,7 +61,7 @@ defPanel('biz', {
     }
     if (sub === 'seg') {
       var tot0 = 0, tot1 = 0; for (var k in s.regs0) { tot0 += s.regs0[k]; tot1 += s.regs[k]; }
-      return '<div class="stats">' + stat('熟客', Math.round(tot1) + ' 位') + stat('開局', Math.round(tot0) + ' 位') + stat('留存', Math.round(tot1 / tot0 * 100) + '%', '', tot1 / tot0 < 0.85 ? 'warn' : '') + '</div>' +
+      return '<div class="stats">' + stat('熟客', Math.round(tot1) + ' 位') + stat('開局', Math.round(tot0) + ' 位') + stat('留存', Math.round(tot1 / tot0 * 100) + '%', '', tot1 / tot0 < goalKeep(OPENING[G.s.op].goal, G.s.dig) ? 'warn' : '') + '</div>' +
         segCards(s, r) +
         '<p class="fine">熟客係模擬名單，唔係某段時間實際到店人數。「消費意欲」＝嚟嘅次數同每位使幾多，受宣傳、優惠、AI 同遊客人數影響（下星期生效）。</p>';
     }

@@ -20,6 +20,7 @@ with sync_playwright() as p:
         t = pg.evaluate('() => document.querySelector(".digsel").textContent')
         ok('較易' in t and '平板落單' in t and '$1,350' in t, f'{W} 冇寫清楚已經有咩：{t}')
         ok(pg.evaluate('() => { var d = document.querySelector(".opd").getBoundingClientRect(); return [...document.querySelectorAll(".digsel *")].every(e => e.getBoundingClientRect().right <= d.right + 1); }'), f'{W} 選擇出界')
+        ok('留存 90% 以上' in pg.evaluate('() => document.querySelector(".opd").textContent'), f'{W} 主選單目標冇轉 90%')
         pg.evaluate('() => document.querySelector("[data-act=startOp]").scrollIntoView({ block: "end" })'); shot(pg, f'v022_title_{W}')
         ok(pg.evaluate('() => { var r = document.querySelector("[data-act=startOp]").getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }'), f'{W} 撳唔到開始')
         pg.evaluate(CLICK, '[data-act=startOp]'); pg.wait_for_timeout(300)
@@ -27,6 +28,7 @@ with sync_playwright() as p:
         ok('已經有 6 個崗位用緊 L1' in pg.evaluate('() => el("modalWrap").textContent'), f'{W} 開局背景冇寫數位化'); shot(pg, f'v022_story_{W}')
         pg.evaluate('() => { nextModal(); G.noRandEv = true; G.paused = true; milestones(G.wk); }')
         ok(pg.evaluate('() => !G.ach.ai1'), f'{W} 開局已有嘅 L1 唔應該當「第一個 AI 崗位上線」')
+        ok('留存 90% 以上' in pg.evaluate('() => el("goalBar").textContent'), f'{W} 目標欄冇轉 90%')
         # 存檔、讀檔
         ok(pg.evaluate('() => { saveGame(); var x = loadSave(); return x && x.G.s.dig === 1 && x.G.s.ai.ord.lv === 1; }'), f'{W} 存檔冇記低')
         # 逐級升：由 L1 升 L2 只收 L2 建置費
